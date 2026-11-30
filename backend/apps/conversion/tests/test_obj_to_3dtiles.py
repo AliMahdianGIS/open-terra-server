@@ -95,6 +95,22 @@ def test_rewrite_keeps_other_lines_and_fixes_material_paths(tmp_path: Path) -> N
     assert float(vn[2]) == pytest.approx(1.0, abs=1e-3)
 
 
+def test_non_finite_texture_coordinates_become_zero(tmp_path: Path) -> None:
+    obj = _dataset(tmp_path / "in", SITES[2])
+    bad = ["vt nan nan", "vt 0.5 inf", "vt -nan(ind) 0.25 0", "vt\t-INF NaN"]
+    text = obj.read_text(encoding="utf-8").replace("vt 0 1\n", "vt 0 1\n" + "\n".join(bad) + "\n")
+    obj.write_text(text, encoding="utf-8")
+
+    result = convert_obj(obj, tmp_path / "out", obj2tiles=FAKE)
+    received = (tmp_path / "out" / "received.obj").read_text(encoding="utf-8").splitlines()
+    vts = [line for line in received if line.startswith("vt")]
+    assert vts == [
+        "vt 0 0", "vt 1 0", "vt 1 1", "vt 0 1",  # good lines are kept as they are
+        "vt 0 0", "vt 0.5 0", "vt 0 0.25 0", "vt 0 0",
+    ]  # fmt: skip
+    assert any("4 texture coordinate line(s)" in w for w in result.warnings)
+
+
 def test_obj2tiles_gets_local_mode_and_options(tmp_path: Path) -> None:
     obj = _dataset(tmp_path / "in", SITES[0])
     options = ObjOptions(lods=4, divisions=3, obj2tiles_args=["--unlit"])
@@ -204,6 +220,13 @@ def test_convert_command(tmp_path: Path, monkeypatch, capsys) -> None:
     out = capsys.readouterr().out
     assert "GK25FIN (northing first)" in out
     assert (tmp_path / "out" / "tileset.json").is_file()
+    # Our steps and Obj2Tiles' stages are timed.
+    assert "[0:00] => Rewriting model.obj into the local frame (1/1)" in out
+    assert "[0:00]    => Decimation stage" in out
+    summary = out[out.index("Time per step:") :]
+    for label in ("Reading 1 OBJ file(s)", "Running Obj2Tiles", "Obj2Tiles: Decimation stage",
+                  "Placing the tileset", "Total"):  # fmt: skip
+        assert label in summary
 
 
 def test_convert_command_reports_errors(tmp_path: Path) -> None:

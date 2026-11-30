@@ -1,12 +1,14 @@
 """Reading and rewriting OBJ files.
 
 Files are streamed in chunks, so their size is limited by disk, not memory. Only vertex
-positions (``v``), normals (``vn``) and material library paths (``mtllib``) are rewritten; every
-other line (faces, texture coordinates, groups, objects, materials) is copied as it is.
+positions (``v``), normals (``vn``) and material library paths (``mtllib``) are rewritten, plus
+texture coordinates (``vt``) that aren't finite numbers; every other line (faces, groups,
+objects, materials) is copied as it is.
 """
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -117,9 +119,13 @@ def rewrite_obj(
     unchanged, so the tileset root transform has to undo the glTF Y-up convention (see
     ``obj_to_3dtiles.root_transform``).
     ``mtllib`` paths become absolute so textures still resolve from the source folder.
-    Returns warnings (for example, missing material libraries).
+    Texture coordinates that aren't finite numbers (``nan``, ``inf``, or text such as MSVC's
+    ``-nan(ind)``) become 0, because Obj2Tiles refuses them; some exporters write them for
+    degenerate faces.
+    Returns warnings (for example, missing material libraries or fixed texture coordinates).
     """
     warnings: list[str] = []
+    fixed_uvs = 0
     with (
         source.open(encoding="utf-8", errors="surrogateescape", newline="") as src,
         target.open("w", encoding="utf-8", errors="surrogateescape", newline="\n") as out,
@@ -128,12 +134,17 @@ def rewrite_obj(
         for line in src:
             chunk.append(line)
             if len(chunk) >= CHUNK_LINES:
-                _write_chunk(chunk, out, source, up_axis, positions_to_local, normals_to_local,
-                             warnings)  # fmt: skip
+                fixed_uvs += _write_chunk(chunk, out, source, up_axis, positions_to_local,
+                                          normals_to_local, warnings)  # fmt: skip
                 chunk = []
         if chunk:
-            _write_chunk(chunk, out, source, up_axis, positions_to_local, normals_to_local,
-                         warnings)  # fmt: skip
+            fixed_uvs += _write_chunk(chunk, out, source, up_axis, positions_to_local,
+                                      normals_to_local, warnings)  # fmt: skip
+    if fixed_uvs:
+        warnings.append(
+            f"{source.name}: {fixed_uvs} texture coordinate line(s) had values that are not "
+            "finite numbers (such as nan); those values were set to 0."
+        )
     return warnings
 
 
@@ -145,10 +156,19 @@ def _write_chunk(
     positions_to_local: PointMap,
     normals_to_local: PointMap,
     warnings: list[str],
-) -> None:
+) -> int:
+    """Write one chunk; returns how many ``vt`` lines had non-finite values replaced."""
     v_idx = [i for i, line in enumerate(lines) if line.startswith(("v ", "v\t"))]
     vn_idx = [i for i, line in enumerate(lines) if line.startswith(("vn ", "vn\t"))]
     replaced: dict[int, str] = {}
+
+    fixed_uvs = 0
+    for i, line in enumerate(lines):
+        if line.startswith(("vt ", "vt\t")):
+            fixed = _finite_uv(line)
+            if fixed is not None:
+                replaced[i] = fixed
+                fixed_uvs += 1
 
     if v_idx:
         tokens = [lines[i].split() for i in v_idx]
@@ -170,6 +190,22 @@ def _write_chunk(
             out.write(_absolute_mtllib(line, source, warnings))
         else:
             out.write(line)
+    return fixed_uvs
+
+
+def _finite_uv(line: str) -> str | None:
+    """``line`` with every non-finite or unreadable value set to 0, or None if it is fine."""
+    values = line.split()[1:]
+    clean = []
+    for value in values:
+        try:
+            ok = math.isfinite(float(value))
+        except ValueError:
+            ok = False
+        clean.append(value if ok else "0")
+    if clean == values:
+        return None
+    return "vt " + " ".join(clean) + "\n"
 
 
 def _absolute_mtllib(line: str, source: Path, warnings: list[str]) -> str:

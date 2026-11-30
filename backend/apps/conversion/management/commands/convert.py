@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from argparse import ArgumentParser
 from pathlib import Path
 from typing import Any
@@ -10,6 +12,37 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.conversion.obj_to_3dtiles import ObjOptions, convert_obj
 from apps.conversion.runner import ConversionError
+
+
+def _clock(seconds: float) -> str:
+    minutes, secs = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+
+
+class _Timer:
+    """Elapsed time since the start, and how long each step took."""
+
+    def __init__(self) -> None:
+        self.start = time.monotonic()
+        self.marks: list[tuple[str, float]] = []
+        self.lock = threading.Lock()  # Obj2Tiles output arrives on a reader thread
+
+    def stamp(self) -> str:
+        return f"[{_clock(time.monotonic() - self.start)}]"
+
+    def mark(self, label: str) -> None:
+        with self.lock:
+            self.marks.append((label, time.monotonic()))
+
+    def durations(self) -> list[tuple[str, float]]:
+        ends = [t for _, t in self.marks[1:]] + [time.monotonic()]
+        return [(label, end - t) for (label, t), end in zip(self.marks, ends, strict=True)]
+
+
+def _is_obj2tiles_stage(line: str) -> bool:
+    """Obj2Tiles starts each stage with a ``=>`` line (e.g. `` => Decimation stage``)."""
+    return line.lstrip().startswith("=> ")
 
 
 class Command(BaseCommand):
@@ -78,17 +111,34 @@ class Command(BaseCommand):
             divisions=opts["divisions"],
             obj2tiles_args=opts["obj2tiles_args"],
         )
+        timer = _Timer()
+
+        def on_step(message: str) -> None:
+            timer.mark(message)
+            if verbosity:
+                self.stdout.write(f"{timer.stamp()} => {message}")
+
+        def on_output(line: str) -> None:
+            # Obj2Tiles' stage lines are timed and shown by default; all its output with -v 2.
+            if _is_obj2tiles_stage(line):
+                timer.mark(f"  Obj2Tiles: {line.strip()[3:]}")
+                if verbosity:
+                    self.stdout.write(f"{timer.stamp()}    {line.strip()}")
+            elif verbosity > 1:
+                self.stdout.write(f"{timer.stamp()}    {line.strip()}")
+
         try:
             result = convert_obj(
-                opts["input"],
-                opts["output"],
-                options,
-                on_step=lambda msg: self.stdout.write(f"=> {msg}") if verbosity else None,
-                on_output=(lambda line: self.stdout.write(f"   {line}")) if verbosity > 1 else None,
+                opts["input"], opts["output"], options, on_step=on_step, on_output=on_output
             )
         except ConversionError as exc:
             raise CommandError(str(exc)) from exc
 
+        if verbosity:
+            self.stdout.write("Time per step:")
+            for label, seconds in timer.durations():
+                self.stdout.write(f"  {_clock(seconds):>8}  {label}")
+            self.stdout.write(f"  {_clock(time.monotonic() - timer.start):>8}  Total")
         for warning in result.warnings:
             self.stderr.write(self.style.WARNING(f"Warning: {warning}"))
         lon, lat, height = result.origin_lon_lat_height

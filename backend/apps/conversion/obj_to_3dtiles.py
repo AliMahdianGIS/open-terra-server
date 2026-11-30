@@ -138,7 +138,8 @@ def convert_obj(
         single = len(used) == 1
         tilesets: list[tuple[str, Path]] = []
         for index, (part, _) in enumerate(used, start=1):
-            step(f"Converting {part.path.name} ({index}/{len(used)})")
+            of = f"({index}/{len(used)})"
+            step(f"Rewriting {part.path.name} into the local frame {of}")
             local_obj = work / f"{part.name}.obj"
             warnings += rewrite_obj(
                 part.path,
@@ -148,6 +149,7 @@ def convert_obj(
                 normals_to_local=frame.normals_to_local,
             )
             part_out = output_dir if single else output_dir / "parts" / part.name
+            step(f"Running Obj2Tiles on {part.path.name} {of}")
             _run_obj2tiles(command, local_obj, part_out, options, on_output, cancel)
             local_obj.unlink()
             tilesets.append((part.name, part_out / "tileset.json"))
