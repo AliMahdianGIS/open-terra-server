@@ -10,6 +10,9 @@ Steps:
    and writes a tileset with geometric errors.
 5. Put the frame's exact ENU -> ECEF matrix (after the glTF Y-up fix) on the root. With
    several OBJ files, a root tileset references each part's tileset.
+6. Raise the top-level geometric error to the size of the dataset. Obj2Tiles copies the root
+   tile's error there, which is small, so clients would decide that drawing nothing is
+   accurate enough and show nothing until the camera is very close.
 """
 
 from __future__ import annotations
@@ -255,7 +258,25 @@ def _load(path: Path) -> dict:
 def _place_single(path: Path, frame: LocalFrame) -> None:
     tileset = _load(path)
     tileset["root"]["transform"] = root_transform(frame)
+    _raise_top_error(tileset)
     _dump(path, tileset)
+
+
+def _dataset_error(box: list[float]) -> float:
+    """Error of drawing nothing: the diagonal of the box (metres in the local frame)."""
+    corners = _box_corners(box)
+    return float(np.linalg.norm(corners.max(axis=0) - corners.min(axis=0)))
+
+
+def _raise_top_error(tileset: dict) -> None:
+    """Make the tileset's own geometricError at least the size of its root box.
+
+    It is the error of not drawing the tileset at all. Tile errors below it stay as they are.
+    """
+    current = float(tileset.get("geometricError", tileset["root"]["geometricError"]))
+    tileset["geometricError"] = max(
+        current, _dataset_error(tileset["root"]["boundingVolume"]["box"])
+    )
 
 
 def _write_root(path: Path, frame: LocalFrame, parts: list[tuple[str, Path]]) -> None:
@@ -263,9 +284,10 @@ def _write_root(path: Path, frame: LocalFrame, parts: list[tuple[str, Path]]) ->
     for _name, part_path in parts:
         part = _load(part_path)
         part["root"].pop("transform", None)  # inherits the root's transform
+        _raise_top_error(part)
         _dump(part_path, part)
         box = part["root"]["boundingVolume"]["box"]
-        error = float(part.get("geometricError", part["root"]["geometricError"]))
+        error = float(part["geometricError"])
         corners.append(_box_corners(box))
         errors.append(error)
         children.append(
@@ -278,7 +300,7 @@ def _write_root(path: Path, frame: LocalFrame, parts: list[tuple[str, Path]]) ->
     all_corners = np.vstack(corners)
     lo, hi = all_corners.min(axis=0), all_corners.max(axis=0)
     centre, half = (lo + hi) / 2, (hi - lo) / 2
-    error = max(errors)
+    error = max(float(np.linalg.norm(hi - lo)), *errors)  # never below a child's error
     tileset = {
         "asset": {"version": "1.1"},
         "geometricError": error,

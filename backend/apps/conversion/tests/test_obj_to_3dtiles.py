@@ -157,6 +157,49 @@ def test_folder_of_objs_becomes_one_tileset(tmp_path: Path) -> None:
     assert gaps == pytest.approx([300.0, 300.0, 600.0], rel=1e-3)
 
 
+def _diagonal(vertices: np.ndarray) -> float:
+    return float(np.linalg.norm(vertices.max(axis=0) - vertices.min(axis=0)))
+
+
+# Varied sizes and units: metres, US survey feet, degrees (Tokyo), a compound CRS.
+@pytest.mark.parametrize("site", [SITES[0], SITES[2], SITES[5], SITES[6]], ids=lambda s: s.id)
+def test_top_level_error_is_the_dataset_size(tmp_path: Path, site: Site) -> None:
+    obj = _dataset(tmp_path / "in", site)
+    out = tmp_path / "out"
+    result = convert_obj(obj, out, ObjOptions(axis_order=_axis_order(site)), obj2tiles=FAKE)
+
+    tileset = json.loads(result.tileset.read_text(encoding="utf-8"))
+    diagonal = _diagonal(read_obj_vertices(out / "received.obj"))  # metres, local frame
+    assert diagonal > 10.0
+    assert tileset["geometricError"] == pytest.approx(diagonal, rel=1e-3)
+    # The converter's tile errors are kept.
+    assert tileset["root"]["geometricError"] == 2.0
+    assert [c["geometricError"] for c in tileset["root"]["children"]] == [0.0]
+
+
+def test_folder_of_objs_has_non_increasing_errors(tmp_path: Path) -> None:
+    site = SITES[8]
+    root = tmp_path / "in"
+    for i, sub in enumerate(["north", "south/deep"]):
+        (root / sub).mkdir(parents=True)
+        write_box_obj(root / sub / "m.obj", site.box_corners() + [0, i * 500.0, 0])
+    write_prj(root / "dataset.prj", site.crs)
+
+    result = convert_obj(root, tmp_path / "out", obj2tiles=FAKE)
+    tileset = json.loads(result.tileset.read_text(encoding="utf-8"))
+    received = np.vstack([read_obj_vertices(p) for p in (tmp_path / "out").rglob("received.obj")])
+    assert tileset["geometricError"] == pytest.approx(_diagonal(received), rel=1e-3)
+    assert tileset["root"]["geometricError"] == tileset["geometricError"]
+    for child in tileset["root"]["children"]:
+        part_path = tmp_path / "out" / child["content"]["uri"]
+        part = json.loads(part_path.read_text(encoding="utf-8"))
+        part_diagonal = _diagonal(read_obj_vertices(part_path.parent / "received.obj"))
+        assert child["geometricError"] == part["geometricError"]
+        assert part["geometricError"] == pytest.approx(part_diagonal, rel=1e-3)
+        assert child["geometricError"] <= tileset["root"]["geometricError"]
+        assert part["root"]["geometricError"] == 2.0
+
+
 def test_user_crs_is_used_without_prj(tmp_path: Path) -> None:
     site = SITES[2]
     obj = _dataset(tmp_path / "in", site, prj=False)

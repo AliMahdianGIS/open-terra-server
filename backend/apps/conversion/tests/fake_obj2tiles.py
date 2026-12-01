@@ -35,13 +35,21 @@ def main() -> int:
     h = [(hi[i] - lo[i]) / 2 for i in range(3)]
     tileset = {
         "asset": {"version": "1.1"},
-        "geometricError": 50.0,
+        # Like Obj2Tiles: the top-level error is the root tile's, which is small.
+        "geometricError": 2.0,
         "root": {
             "transform": [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0],
             "boundingVolume": {"box": [*c, h[0], 0, 0, 0, h[1], 0, 0, 0, h[2]]},
-            "geometricError": 50.0,
+            "geometricError": 2.0,
             "refine": "REPLACE",
             "content": {"uri": "root.glb"},
+            "children": [
+                {
+                    "boundingVolume": {"box": [*c, h[0], 0, 0, 0, h[1], 0, 0, 0, h[2]]},
+                    "geometricError": 0.0,
+                    "content": {"uri": "LOD-0/root.glb"},
+                }
+            ],
         },
     }
     (out / "tileset.json").write_text(json.dumps(tileset), encoding="utf-8")
