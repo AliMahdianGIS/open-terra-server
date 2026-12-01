@@ -58,7 +58,8 @@ TILE_TO_ENU = np.array(
 
 @dataclass
 class ObjOptions:
-    crs: str | None = None  # EPSG code, WKT, PROJJSON or a file; default: read .prj files
+    # EPSG code, WKT, PROJJSON, a file, or a parsed CRS; default: read the .prj files
+    crs: str | CRS | None = None
     axis_order: AxisOrder = "auto"
     up_axis: UpAxis = "z"
     height_offset: float = 0.0  # metres, added to every height
@@ -74,6 +75,7 @@ class ConversionResult:
     parts: int
     vertices: int
     crs_name: str
+    epsg_code: int | None
     origin_lon_lat_height: tuple[float, float, float]
     swap_xy: bool
     warnings: list[str]
@@ -171,6 +173,7 @@ def convert_obj(
         parts=len(used),
         vertices=vertices,
         crs_name=source.crs.name,
+        epsg_code=source.crs.to_epsg(),
         origin_lon_lat_height=frame.origin_lon_lat_height,
         swap_xy=swap_xy,
         warnings=warnings,
@@ -188,7 +191,9 @@ def obj2tiles_command() -> list[str]:
     return [resolve_tool(settings.OBJ2TILES_PATH, ["Obj2Tiles", "obj2tiles"], "OBJ2TILES_PATH")]
 
 
-def _resolve_crs(user_crs: str | None, input_path: Path, parts: list[ObjPart]) -> CRS:
+def _resolve_crs(user_crs: str | CRS | None, input_path: Path, parts: list[ObjPart]) -> CRS:
+    if isinstance(user_crs, CRS):
+        return user_crs
     if user_crs:
         return parse_crs(user_crs)
     if input_path.is_dir():

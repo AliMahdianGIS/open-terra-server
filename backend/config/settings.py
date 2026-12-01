@@ -10,8 +10,11 @@ env = environ.Env(
     DEBUG=(bool, False),
     ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1"]),
     CORS_ALLOWED_ORIGINS=(list, ["http://localhost:5173"]),
+    CSRF_TRUSTED_ORIGINS=(list, ["http://127.0.0.1:5173", "http://localhost:5173"]),
     CESIUM_ION_TOKEN=(str, ""),
     OBJ2TILES_PATH=(str, ""),
+    UPLOAD_MAX_BYTES=(int, 20 * 1024**3),
+    UPLOAD_MAX_FILES=(int, 100_000),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -84,6 +87,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
 
+# Origins allowed to send unsafe requests (uploads) with a session cookie. The Vite dev server
+# proxies /api with changeOrigin, so Django sees Host 127.0.0.1:8000 but Origin :5173.
+CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
+
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
@@ -98,3 +105,10 @@ CESIUM_ION_TOKEN = env("CESIUM_ION_TOKEN")
 
 # Converter tools. Empty means "find it on PATH".
 OBJ2TILES_PATH = env("OBJ2TILES_PATH")
+
+# Published layers: each gets <LAYERS_DIR>/<name>/source (the extracted upload) and /tiles.
+LAYERS_DIR = Path(env("LAYERS_DIR", default="") or BASE_DIR / "data" / "layers")
+
+# Limits for uploaded zips, checked on the unpacked contents (zip-bomb protection).
+UPLOAD_MAX_BYTES = env("UPLOAD_MAX_BYTES")
+UPLOAD_MAX_FILES = env("UPLOAD_MAX_FILES")
