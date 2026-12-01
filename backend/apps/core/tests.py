@@ -1,8 +1,12 @@
+from pathlib import Path
+
 import pytest
 from django.db import IntegrityError
+from django.http import FileResponse, Http404
 from django.test import Client, override_settings
 
 from apps.core.models import Layer
+from apps.core.tiles import resolve_tile_file
 
 
 def test_health() -> None:
@@ -53,3 +57,102 @@ def test_layer_name_is_unique() -> None:
     Layer.objects.create(name="dup", **fields)
     with pytest.raises(IntegrityError):
         Layer.objects.create(name="dup", **fields)
+
+
+# --- Tile serving -------------------------------------------------------------------------
+# Varied layouts: converters name the root JSON and nest tiles differently.
+TILESET_LAYOUTS = {
+    "flat": ("tileset.json", ["0.glb", "1.b3dm"]),
+    "nested-lods": ("tileset.json", ["LOD-0/Mesh-XL-YL.glb", "LOD-2/a/b/Mesh-XR-YR.glb"]),
+    "custom-root": ("layer.json", ["tiles/root.b3dm", "tiles/subtrees/0.0.0.subtree"]),
+    "unicode-names": ("tileset.json", ["bâtiments/tuile 1.glb"]),
+}
+
+
+def make_tileset(tmp_path, name: str) -> tuple[Layer, list[str]]:
+    root_name, files = TILESET_LAYOUTS[name]
+    folder = tmp_path / name / "out"
+    for rel in [root_name, *files]:
+        f = folder / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(f"content of {rel}".encode())
+    layer = Layer.objects.create(
+        name=name,
+        title=name,
+        source_path=str(tmp_path / name / "src"),
+        tileset_path=str(folder / root_name),
+    )
+    return layer, [root_name, *files]
+
+
+def get_tile(name: str, rel: str) -> FileResponse:
+    return Client().get(f"/api/layers/{name}/tiles/{rel}")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("layout", sorted(TILESET_LAYOUTS))
+def test_tiles_served_for_every_layout(tmp_path: Path, layout: str) -> None:
+    _, files = make_tileset(tmp_path, layout)
+    for rel in files:
+        response = get_tile(layout, rel)
+        assert response.status_code == 200, rel
+        assert b"".join(response.streaming_content) == f"content of {rel}".encode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("rel", "content_type"),
+    [
+        ("layer.json", "application/json"),
+        ("tiles/root.b3dm", "application/octet-stream"),
+        ("tiles/subtrees/0.0.0.subtree", "application/octet-stream"),
+    ],
+)
+def test_tile_content_types(tmp_path: Path, rel: str, content_type: str) -> None:
+    make_tileset(tmp_path, "custom-root")
+    assert get_tile("custom-root", rel)["Content-Type"] == content_type
+
+
+@pytest.mark.django_db
+def test_glb_content_type(tmp_path: Path) -> None:
+    make_tileset(tmp_path, "flat")
+    assert get_tile("flat", "0.glb")["Content-Type"] == "model/gltf-binary"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "missing.glb",
+        "LOD-0",  # a folder, not a file
+        "../src/secret.txt",
+        "..%2Fsrc%2Fsecret.txt",
+        "LOD-0/../../src/secret.txt",
+    ],
+)
+def test_tiles_outside_or_missing_are_404(tmp_path: Path, rel: str) -> None:
+    make_tileset(tmp_path, "nested-lods")
+    secret = tmp_path / "nested-lods" / "src" / "secret.txt"
+    secret.parent.mkdir(parents=True)
+    secret.write_text("secret")
+    assert get_tile("nested-lods", rel).status_code == 404
+
+
+@pytest.mark.django_db
+def test_absolute_path_is_refused(tmp_path: Path) -> None:
+    layer, _ = make_tileset(tmp_path, "flat")
+    outside = tmp_path / "outside.txt"
+    outside.write_text("x")
+    with pytest.raises(Http404):
+        resolve_tile_file(layer, str(outside))
+
+
+@pytest.mark.django_db
+def test_unknown_layer_is_404() -> None:
+    assert get_tile("no-such-layer", "tileset.json").status_code == 404
+
+
+@pytest.mark.django_db
+def test_tiles_are_read_only(tmp_path: Path) -> None:
+    make_tileset(tmp_path, "flat")
+    assert Client().post("/api/layers/flat/tiles/0.glb").status_code == 405
