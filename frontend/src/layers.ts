@@ -1,6 +1,6 @@
 import { BoundingSphere, Cesium3DTileset, type Viewer } from "cesium";
 
-import { fetchLayers } from "./api";
+import { fetchLayers, type LayerInfo } from "./api";
 
 /**
  * Loads every layer's 3D Tiles tileset onto the globe and flies the camera to fit them all.
@@ -30,4 +30,12 @@ export async function showAllLayers(viewer: Viewer): Promise<void> {
       BoundingSphere.fromBoundingSpheres(tilesets.map((tileset) => tileset.boundingSphere)),
     );
   }
+}
+
+/** Adds one layer's tileset to the globe and flies the camera to it. */
+export async function showLayer(viewer: Viewer, layer: LayerInfo): Promise<void> {
+  const tileset = await Cesium3DTileset.fromUrl(layer.tileset_url);
+  if (viewer.isDestroyed()) return;
+  viewer.scene.primitives.add(tileset);
+  viewer.camera.flyToBoundingSphere(tileset.boundingSphere);
 }
