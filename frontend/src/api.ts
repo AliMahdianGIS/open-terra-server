@@ -9,3 +9,18 @@ export async function fetchMapConfig(): Promise<MapConfig> {
   }
   return response.json();
 }
+
+export interface LayerInfo {
+  name: string;
+  title: string;
+  epsg_code: number | null;
+  tileset_url: string;
+}
+
+export async function fetchLayers(): Promise<LayerInfo[]> {
+  const response = await fetch("/api/layers/");
+  if (!response.ok) {
+    throw new Error(`layers request failed: ${response.status}`);
+  }
+  return response.json();
+}

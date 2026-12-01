@@ -156,3 +156,31 @@ def test_unknown_layer_is_404() -> None:
 def test_tiles_are_read_only(tmp_path: Path) -> None:
     make_tileset(tmp_path, "flat")
     assert Client().post("/api/layers/flat/tiles/0.glb").status_code == 405
+
+
+# --- Layer list ---------------------------------------------------------------------------
+@pytest.mark.django_db
+def test_layer_list_empty() -> None:
+    response = Client().get("/api/layers/")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+@pytest.mark.django_db
+def test_layer_list_links_to_served_tilesets(tmp_path: Path) -> None:
+    epsg_codes = {"flat": 32633, "nested-lods": 2193, "custom-root": None, "unicode-names": 4978}
+    for name in TILESET_LAYOUTS:
+        layer, _ = make_tileset(tmp_path, name)
+        layer.epsg_code = epsg_codes[name]
+        layer.save()
+
+    body = Client().get("/api/layers/").json()
+    assert [item["name"] for item in body] == sorted(TILESET_LAYOUTS)
+    for item in body:
+        root_name = TILESET_LAYOUTS[item["name"]][0]
+        assert item["epsg_code"] == epsg_codes[item["name"]]
+        assert item["tileset_url"] == f"/api/layers/{item['name']}/tiles/{root_name}"
+        assert set(item) == {"name", "title", "epsg_code", "tileset_url"}  # no disk paths
+        tileset = Client().get(item["tileset_url"])
+        assert tileset.status_code == 200
+        assert b"".join(tileset.streaming_content) == f"content of {root_name}".encode()

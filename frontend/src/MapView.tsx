@@ -10,11 +10,13 @@ import {
 import { useEffect, useRef } from "react";
 
 import { fetchMapConfig } from "./api";
+import { showAllLayers } from "./layers";
 
 /**
  * Full-screen CesiumJS globe.
  * With a Cesium Ion token (from the backend): Ion world imagery and terrain.
  * Without one (or if the backend is unreachable): OpenStreetMap imagery on the plain ellipsoid.
+ * All layers from the backend are shown on top, and the camera flies to them.
  */
 export function MapView() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -77,6 +79,8 @@ export function MapView() {
             ),
           );
         }
+
+        showAllLayers(viewer).catch((error) => console.error("Could not load layers:", error));
       });
 
     return () => {
