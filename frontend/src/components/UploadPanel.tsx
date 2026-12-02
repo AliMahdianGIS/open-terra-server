@@ -99,7 +99,7 @@ const UploadPanel = () => {
       <Button
         type="button"
         variant="secondary"
-        className="absolute top-4 left-4 z-10 shadow-lg"
+        className="shrink-0 self-start shadow-lg"
         onClick={() => setOpen(true)}
       >
         <Plus />
@@ -109,7 +109,7 @@ const UploadPanel = () => {
   }
 
   return (
-    <Card className="absolute top-4 left-4 z-10 max-h-[calc(100dvh-2rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto bg-card/95 shadow-xl backdrop-blur">
+    <Card className="min-h-0 overflow-y-auto bg-card/95 shadow-xl backdrop-blur">
       <form onSubmit={submit} className="contents">
         <CardHeader>
           <CardTitle>Add layer</CardTitle>
