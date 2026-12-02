@@ -57,6 +57,31 @@ Already done: Django API skeleton (`/api/health/`, `/api/map-config/`) and a Rea
 
 **Milestone M1:** Every corpus sample, in every supported input format, converts with one command to a valid 3D Tiles 1.1 tileset with LODs, lands in the right place, and renders smoothly in the viewer.
 
+### Upload improvements (alongside Phase 1)
+
+These are not part of M1. Start with 1 and 3.
+
+- [ ] **P1.14 — 1. Check the zip before uploading it (frontend only, fits Phase 1).** *Priority: High.*
+  - A zip's file list is stored at the end of the file. The browser can read that list without loading the whole file (with fflate or zip.js). Then you can show a summary before upload: "12 OBJ, 12 MTL, 48 textures, .prj found, 1.4 GB".
+  - Catch problems early, such as no .obj files, missing .mtl or texture files, or no .prj and no CRS entered. Today the user uploads gigabytes and only then gets the error.
+  - If there's a .prj, show the CRS it names (this overlaps with P3.5).
+- [ ] **P1.15 — 2. Check the CRS as the user types (small backend addition).** *Priority: Medium.*
+  - Add a GET /api/crs/?q=EPSG:xxxx endpoint that uses pyproj and returns the CRS name, units and area of use. The field then shows "ETRS89 / UTM zone 32N · metres" or "Unknown CRS" as you type, instead of failing after the upload.
+  - Later this grows into P3.5's searchable EPSG picker.
+- [ ] **P1.16 — 3. Better feedback during and after the run (frontend only).** *Priority: High.*
+  - Show upload speed and time remaining, not just a percentage.
+  - Turn the long single form into steps: File → Review → Options → Publish.
+  - On success, fly the camera to the new layer and offer "Add another".
+  - On error, show a short readable message with the converter output in a collapsible section and a "Copy details" button.
+- [ ] **P1.17 / P2.3 — 4. Background conversion jobs (the real fix, but it changes the architecture).** *Priority: Decision needed (Celery now or a stopgap).*
+  - POST returns 202 with a job id. Then GET /api/jobs/{id} reports the current step and percent (runner.py already streams the tool's output line by line, so progress can be read from it). DELETE cancels the job, which run_tool already supports.
+  - The user can close the panel and watch progress in the layers panel ("Converting… 45%"). Progress survives a page reload, and cancelling actually works.
+  - The plan puts this in P2.3 (Celery + Redis). A small in-process thread pool would work as a stopgap now, but that pulls Phase 2 work forward, so it's your call.
+- [ ] **P3.2 / P3.3 — 5. Later, as already planned.** *Priority: Later.*
+  - Resumable uploads through tusd with pause and resume (P3.2 and P3.3), and dropping a folder instead of a zip.
+
+I'd start with 1 and 3: they're frontend-only and fit Phase 1. Item 2 is a small addition, and 4 needs your decision on Celery now versus a stopgap.
+
 ---
 
 ## Phase 2 — Platform foundation
@@ -65,7 +90,7 @@ Already done: Django API skeleton (`/api/health/`, `/api/map-config/`) and a Rea
 
 - [ ] **P2.1 Data model.** GeoDjango on PostGIS: custom `User`, `Organization`, `Layer`, `LayerVersion`, `Job`. Store layer extents (handle the antimeridian).
 - [ ] **P2.2 Storage abstraction.** Django `Storage` API (file system now, S3/MinIO later) with a fixed path layout (`layers/{id}/versions/{n}/source|3dtiles|i3s`).
-- [ ] **P2.3 Worker.** Celery with Redis; separate `convert` and `default` queues; the Phase 1 conversion runs as a job made of steps (inspect → georeference → convert → optimize → validate → publish) that report progress and can be retried from the failed step.
+- [ ] **P2.3 Worker.** Celery with Redis; separate `convert` and `default` queues; the Phase 1 conversion runs as a job made of steps (inspect → georeference → convert → optimize → validate → publish) that report progress and can be retried from the failed step. `POST /api/layers/` returns `202` with a job id; `GET /api/jobs/{id}` reports step and progress and `DELETE /api/jobs/{id}` cancels (the same API as P1.17, if it was built).
 - [ ] **P2.4 Docker Compose.** `db`, `redis`, `api` (Gunicorn), `worker` (with Node.js, .NET and pinned converter versions), `tusd` and `proxy` (nginx).
 - [ ] **P2.5 Minimal authentication.** Session login for the React app and a first admin user from env vars. Keep authorization behind one function so Phase 7 doesn't need a rewrite.
 - [ ] **P2.6 CI.** GitHub Actions for lint, type checks, tests (against PostGIS) and image builds.
@@ -78,10 +103,10 @@ Already done: Django API skeleton (`/api/health/`, `/api/map-config/`) and a Rea
 
 - [ ] **P3.1 Layer CRUD API** with title, description, attribution and data license.
 - [ ] **P3.2 Resumable uploads** through tusd, with auth, size and quota checks in its hooks.
-- [ ] **P3.3 Upload UI** with progress, pause/resume and resume after reload.
+- [ ] **P3.3 Upload UI** with progress, pause/resume and resume after reload. Accept a dropped folder as well as a zip. Keeps the pre-upload check (P1.14) and steps (P1.16).
 - [ ] **P3.4 Safe archive extraction** (zip-slip and zip-bomb protection) feeding the P1.4 detection.
-- [ ] **P3.5 Publish settings UI.** Show the detected CRS and options; a searchable EPSG picker or pasted WKT when no CRS is found, with a warning when the data is outside the CRS's area of use.
-- [ ] **P3.6 Layer pages and job status UI** (progress per step, logs, errors, retry).
+- [ ] **P3.5 Publish settings UI.** Show the detected CRS and options; a searchable EPSG picker or pasted WKT when no CRS is found, with a warning when the data is outside the CRS's area of use. Uses the CRS lookup endpoint from P1.15.
+- [ ] **P3.6 Layer pages and job status UI** (progress per step, logs, errors, retry, cancel). Running jobs also show in the layers panel (for example "Converting… 45%") and are still shown after a page reload, so the upload panel can be closed while a job runs.
 - [ ] **P3.7 Download the original upload** with range support.
 
 **Milestone M3:** A publisher uploads any corpus dataset in the browser and publishes it to 3D Tiles.
