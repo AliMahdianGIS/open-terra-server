@@ -21,14 +21,14 @@ const UploadStatus = ({ phase }: { phase: UploadPhase }) => {
       return (
         <div className="flex flex-col gap-2 text-sm">
           <Progress value={phase.fraction * 100} />
-          <span>Uploading… {Math.round(phase.fraction * 100)}%</span>
+          <span className="tabular-nums">Uploading… {Math.round(phase.fraction * 100)}%</span>
         </div>
       );
     case "converting":
       return (
         <div className="flex flex-col gap-2 text-sm">
           <Progress value={null} />
-          <span>Converting to 3D Tiles… {formatElapsed(now - phase.since)}</span>
+          <span className="tabular-nums">Converting to 3D Tiles… {formatElapsed(now - phase.since)}</span>
           <span className="text-xs text-muted-foreground">
             Large datasets can take many minutes. Keep this page open.
           </span>
@@ -37,7 +37,7 @@ const UploadStatus = ({ phase }: { phase: UploadPhase }) => {
     case "done":
       return (
         <Alert>
-          <CircleCheck className="text-emerald-400" />
+          <CircleCheck className="text-chart-3" />
           <AlertTitle>Added “{phase.layer.title}”.</AlertTitle>
           {phase.layer.warnings.length > 0 && (
             <AlertDescription>

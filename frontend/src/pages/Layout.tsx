@@ -1,6 +1,6 @@
 import { Outlet } from "react-router";
 
-/** The app shell. The map fills the whole window, so there is no chrome around pages yet. */
+/** The app shell. Pages fill the whole window and bring their own chrome. */
 const Layout = () => {
   return (
     <main className="relative h-full w-full">

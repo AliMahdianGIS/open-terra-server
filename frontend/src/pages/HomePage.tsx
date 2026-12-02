@@ -1,24 +1,31 @@
-import LayersPanel from "@/components/LayersPanel";
+import { useState } from "react";
+
 import LayerTilesets from "@/components/LayerTilesets";
 import MapView from "@/components/MapView";
+import Sidebar from "@/components/Sidebar";
 import UploadPanel from "@/components/UploadPanel";
-import useMapStore from "@/store";
 
-/** The globe with every layer on it, and the layers and upload panels down its left side. */
+/**
+ * The layer sidebar docked beside the globe (below it on small screens), with the
+ * add-layer panel floating over the map's top-left corner while it is open.
+ */
 const HomePage = () => {
-  const hasViewer = useMapStore((s) => s.viewer !== undefined);
+  const [adding, setAdding] = useState(false);
 
   return (
-    <>
-      <MapView />
-      <LayerTilesets />
-      {hasViewer && (
-        <div className="pointer-events-none absolute top-4 bottom-4 left-4 z-10 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-3 *:pointer-events-auto">
-          <LayersPanel />
-          <UploadPanel />
-        </div>
-      )}
-    </>
+    <div className="flex h-full flex-col md:flex-row">
+      <Sidebar adding={adding} onAddLayer={() => setAdding(true)} />
+      <div className="relative order-first min-h-0 flex-1 md:order-none">
+        <MapView />
+        <LayerTilesets />
+        {adding && (
+          // Stops short of the bottom so the map's credits stay visible.
+          <div className="pointer-events-none absolute top-3 bottom-10 left-3 z-10 flex w-[min(22rem,calc(100%-1.5rem))] flex-col *:pointer-events-auto">
+            <UploadPanel onClose={() => setAdding(false)} />
+          </div>
+        )}
+      </div>
+    </div>
   );
 };
 

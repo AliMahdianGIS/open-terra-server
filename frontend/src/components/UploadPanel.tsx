@@ -1,6 +1,7 @@
-import { ChevronDown, Plus, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
+import FileDrop from "@/components/FileDrop";
 import FormField from "@/components/FormField";
 import UploadStatus, { type UploadPhase } from "@/components/UploadStatus";
 import { Button } from "@/components/ui/button";
@@ -24,9 +25,12 @@ import {
 import useAddLayer from "@/hooks/useAddLayer";
 import { isCancel } from "@/services/api-client";
 
+interface Props {
+  onClose: () => void;
+}
+
 /** A floating panel to upload a zip of OBJ files and publish it as a layer. */
-const UploadPanel = () => {
-  const [open, setOpen] = useState(false);
+const UploadPanel = ({ onClose }: Props) => {
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [crs, setCrs] = useState("");
@@ -94,32 +98,18 @@ const UploadPanel = () => {
     );
   };
 
-  if (!open) {
-    return (
-      <Button
-        type="button"
-        variant="secondary"
-        className="shrink-0 self-start shadow-lg"
-        onClick={() => setOpen(true)}
-      >
-        <Plus />
-        Add layer
-      </Button>
-    );
-  }
-
   return (
-    <Card className="min-h-0 overflow-y-auto bg-card/95 shadow-xl backdrop-blur">
+    <Card className="max-h-full min-h-0 overflow-y-auto bg-popover/95 shadow-2xl shadow-black/40 ring-border backdrop-blur-md duration-200 animate-in fade-in-0 slide-in-from-left-2 motion-reduce:animate-none">
       <form onSubmit={submit} className="contents">
         <CardHeader>
-          <CardTitle>Add layer</CardTitle>
+          <CardTitle className="font-semibold font-stretch-112%">Add layer</CardTitle>
           <CardAction>
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
               aria-label="Close"
-              onClick={() => setOpen(false)}
+              onClick={onClose}
               disabled={busy}
             >
               <X />
@@ -133,12 +123,12 @@ const UploadPanel = () => {
             hint="Include the .mtl files, textures and a .prj file if you have one."
           >
             {(id) => (
-              <Input
+              <FileDrop
                 id={id}
-                type="file"
+                file={file}
                 accept=".zip,application/zip"
                 disabled={busy}
-                onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+                onChange={pickFile}
                 key={phase.kind === "done" ? "reset" : "file"}
               />
             )}
@@ -240,7 +230,7 @@ const UploadPanel = () => {
           <UploadStatus phase={phase} />
         </CardContent>
 
-        <CardFooter className="justify-end">
+        <CardFooter className="justify-end bg-transparent">
           {/* Only the upload can be cancelled: the server finishes a conversion once started. */}
           {phase.kind === "uploading" ? (
             <Button type="button" variant="outline" onClick={() => abortRef.current?.abort()}>
