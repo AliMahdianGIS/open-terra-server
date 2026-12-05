@@ -9,6 +9,15 @@ from rest_framework import serializers
 from apps.core.models import Layer
 
 
+def crs_from_text(text: str) -> CRS:
+    """Parse a CRS typed by a user: EPSG code (bare or ``EPSG:xxxx``), WKT or PROJJSON.
+
+    Unlike the converter's ``parse_crs``, never reads server file paths. Raises ``CRSError``.
+    """
+    text = text.strip()
+    return CRS.from_user_input(f"EPSG:{text}" if text.isdigit() else text)
+
+
 class LayerSerializer(serializers.ModelSerializer):
     """A layer as the web map sees it. Disk paths stay on the server."""
 
@@ -65,8 +74,7 @@ class LayerUploadSerializer(serializers.Serializer):
         # Parsed here, not by the converter, which also accepts server file paths.
         if not value.strip():
             return None
-        text = value.strip()
         try:
-            return CRS.from_user_input(f"EPSG:{text}" if text.isdigit() else text)
+            return crs_from_text(value)
         except CRSError as exc:
             raise serializers.ValidationError(f"Not a CRS PROJ understands: {exc}") from exc

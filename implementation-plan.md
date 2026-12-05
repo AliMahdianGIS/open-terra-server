@@ -65,7 +65,7 @@ These are not part of M1. Start with 1 and 3.
   - A zip's file list is stored at the end of the file. The browser can read that list without loading the whole file (with fflate or zip.js). Then you can show a summary before upload: "12 OBJ, 12 MTL, 48 textures, .prj found, 1.4 GB".
   - Catch problems early, such as no .obj files, missing .mtl or texture files, or no .prj and no CRS entered. Today the user uploads gigabytes and only then gets the error.
   - If there's a .prj, show the CRS it names (this overlaps with P3.5).
-- [ ] **P1.15 — 2. Check the CRS as the user types (small backend addition).** *Priority: Medium.*
+- [x] **P1.15 — 2. Check the CRS as the user types (small backend addition).** *Priority: Medium.*
   - Add a GET /api/crs/?q=EPSG:xxxx endpoint that uses pyproj and returns the CRS name, units and area of use. The field then shows "ETRS89 / UTM zone 32N · metres" or "Unknown CRS" as you type, instead of failing after the upload.
   - Later this grows into P3.5's searchable EPSG picker.
 - [ ] **P1.16 — 3. Better feedback during and after the run (frontend only).** *Priority: High.*

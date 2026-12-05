@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import useAddLayer from "@/hooks/useAddLayer";
+import useCrsInfo from "@/hooks/useCrsInfo";
 import useZipCheck from "@/hooks/useZipCheck";
 import { isCancel } from "@/services/api-client";
 
@@ -44,6 +45,7 @@ const UploadPanel = ({ onClose }: Props) => {
   const abortRef = useRef<AbortController | null>(null);
   const addLayer = useAddLayer();
   const zipCheck = useZipCheck(file);
+  const crsInfo = useCrsInfo(crs);
   const zipErrors = zipCheck.data?.errors ?? [];
   const zipWarnings =
     zipCheck.data && !zipCheck.data.prjCrs && !crs.trim()
@@ -183,6 +185,19 @@ const UploadPanel = ({ onClose }: Props) => {
               />
             )}
           </FormField>
+          {crs.trim() && (crsInfo.data || crsInfo.error) && (
+            <p
+              aria-live="polite"
+              className={`-mt-2 text-xs ${crsInfo.data?.known ? "text-muted-foreground" : "text-destructive"}`}
+              title={crsInfo.data?.area_of_use ?? undefined}
+            >
+              {!crsInfo.data
+                ? crsInfo.error?.message
+                : crsInfo.data.known
+                  ? `${crsInfo.data.name} · ${crsInfo.data.units.join(", ")}`
+                  : "Unknown CRS"}
+            </p>
+          )}
 
           <Collapsible className="flex flex-col gap-4">
             <CollapsibleTrigger asChild>
