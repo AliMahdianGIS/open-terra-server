@@ -100,6 +100,23 @@ def test_height_offset_and_override() -> None:
     assert local[0, 2] == pytest.approx(10.0, abs=1e-6)
 
 
+@pytest.mark.parametrize("site", SITES, ids=lambda s: s.id)
+def test_geocentric_ecef_input(site: Site) -> None:
+    to_ecef = Transformer.from_crs(4979, 4978, always_xy=True)
+    centre = np.array(to_ecef.transform(site.lon, site.lat, 50.0))
+    up = np.array(to_ecef.transform(site.lon, site.lat, 60.0))
+    source = SourceCRS.from_crs(CRS.from_epsg(4978))
+    swap, _ = choose_axis_order(source, "auto", centre, centre)
+    frame = LocalFrame(source, tuple(centre), swap_xy=swap)
+    lon, lat, h = frame.origin_lon_lat_height
+    assert not swap
+    assert (lat, h) == pytest.approx((site.lat, 50.0), abs=1e-6)
+    assert (lon - site.lon + 180) % 360 - 180 == pytest.approx(0, abs=1e-6)
+    assert frame.to_local(np.array([up]))[0] == pytest.approx([0, 0, 10.0], abs=1e-6)
+    with pytest.raises(ConversionError):
+        LocalFrame(source, tuple(centre), swap_xy=False, height_offset=1.0)
+
+
 def test_compound_crs_uses_its_horizontal_part_and_vertical_unit() -> None:
     source = SourceCRS.from_crs(CRS.from_epsg(7415))  # RD New + NAP height
     assert source.horizontal.to_epsg() == 28992

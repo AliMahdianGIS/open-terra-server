@@ -69,7 +69,11 @@ class SourceCRS:
 
     @classmethod
     def from_crs(cls, crs: CRS, height_unit_factor: float | None = None) -> SourceCRS:
-        if crs.is_compound:
+        if crs.is_geocentric:
+            # X/Y/Z already in a geocentric frame: transform all three as-is, no 2D split.
+            horizontal = crs
+            factor = crs.axis_info[2].unit_conversion_factor
+        elif crs.is_compound:
             horizontal, vertical = crs.sub_crs_list[0], crs.sub_crs_list[1]
             factor = vertical.axis_info[0].unit_conversion_factor
         elif len(crs.axis_info) == 3:
@@ -82,7 +86,7 @@ class SourceCRS:
             # (metres, US survey feet, ...); for geographic CRSs assume metres.
             linear = first is not None and first.unit_name not in ("degree", "radian", "grad")
             factor = first.unit_conversion_factor if linear and first else 1.0
-        if not (horizontal.is_projected or horizontal.is_geographic):
+        if not (horizontal.is_projected or horizontal.is_geographic or horizontal.is_geocentric):
             raise ConversionError(
                 f"{crs.name} is not a projected or geographic CRS, so it can't be placed on "
                 "the globe."
@@ -115,6 +119,10 @@ class LocalFrame:
         self.source = source
         self.swap_xy = swap_xy
         self.height_offset = height_offset
+        if height_offset and source.crs.is_geocentric:
+            raise ConversionError(
+                f"A height offset can't be applied to geocentric coordinates ({source.crs.name})."
+            )
         self._to_ecef = Transformer.from_crs(source.horizontal.to_3d(), ECEF, always_xy=True)
         origin_ecef = self._source_to_ecef(np.array([origin], dtype=np.float64))[0]
         if not np.all(np.isfinite(origin_ecef)):
