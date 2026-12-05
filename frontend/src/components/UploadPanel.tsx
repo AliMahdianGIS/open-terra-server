@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import FileDrop from "@/components/FileDrop";
 import FormField from "@/components/FormField";
 import UploadStatus, { type UploadPhase } from "@/components/UploadStatus";
+import ZipSummary from "@/components/ZipSummary";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -23,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import useAddLayer from "@/hooks/useAddLayer";
+import useZipCheck from "@/hooks/useZipCheck";
 import { isCancel } from "@/services/api-client";
 
 interface Props {
@@ -41,6 +43,15 @@ const UploadPanel = ({ onClose }: Props) => {
   const [convertingSince, setConvertingSince] = useState<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const addLayer = useAddLayer();
+  const zipCheck = useZipCheck(file);
+  const zipErrors = zipCheck.data?.errors ?? [];
+  const zipWarnings =
+    zipCheck.data && !zipCheck.data.prjCrs && !crs.trim()
+      ? ["No .prj file in the zip: enter the coordinate system below."]
+      : [];
+  // Block only on what will certainly fail (the CRS warning goes once a CRS is entered); a
+  // check still running or a read error the server may cope with doesn't stop the upload.
+  const blocked = zipErrors.length > 0 || zipWarnings.length > 0;
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -62,7 +73,7 @@ const UploadPanel = ({ onClose }: Props) => {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!file || !title.trim()) return;
+    if (!file || !title.trim() || blocked) return;
     const controller = new AbortController();
     abortRef.current = controller;
     setFraction(0);
@@ -133,6 +144,15 @@ const UploadPanel = ({ onClose }: Props) => {
               />
             )}
           </FormField>
+
+          {file && !busy && (
+            <ZipSummary
+              check={zipCheck.data}
+              readError={zipCheck.error?.message ?? null}
+              errors={zipErrors}
+              warnings={zipWarnings}
+            />
+          )}
 
           <FormField label="Title">
             {(id) => (
@@ -237,7 +257,7 @@ const UploadPanel = ({ onClose }: Props) => {
               Cancel
             </Button>
           ) : phase.kind === "converting" ? null : (
-            <Button type="submit" disabled={!file || !title.trim()}>
+            <Button type="submit" disabled={!file || !title.trim() || blocked}>
               Upload and convert
             </Button>
           )}

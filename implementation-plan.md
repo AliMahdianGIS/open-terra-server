@@ -61,7 +61,7 @@ Already done: Django API skeleton (`/api/health/`, `/api/map-config/`) and a Rea
 
 These are not part of M1. Start with 1 and 3.
 
-- [ ] **P1.14 — 1. Check the zip before uploading it (frontend only, fits Phase 1).** *Priority: High.*
+- [x] **P1.14 — 1. Check the zip before uploading it (frontend only, fits Phase 1).** *Priority: High.*
   - A zip's file list is stored at the end of the file. The browser can read that list without loading the whole file (with fflate or zip.js). Then you can show a summary before upload: "12 OBJ, 12 MTL, 48 textures, .prj found, 1.4 GB".
   - Catch problems early, such as no .obj files, missing .mtl or texture files, or no .prj and no CRS entered. Today the user uploads gigabytes and only then gets the error.
   - If there's a .prj, show the CRS it names (this overlaps with P3.5).
