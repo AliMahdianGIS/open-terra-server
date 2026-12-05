@@ -11,6 +11,8 @@ import UploadPanel from "@/components/UploadPanel";
  */
 const HomePage = () => {
   const [adding, setAdding] = useState(false);
+  // A new key gives "Add another" a fresh, empty panel.
+  const [panelKey, setPanelKey] = useState(0);
 
   return (
     <div className="flex h-full flex-col md:flex-row">
@@ -21,7 +23,11 @@ const HomePage = () => {
         {adding && (
           // Stops short of the bottom so the map's credits stay visible.
           <div className="pointer-events-none absolute top-3 bottom-10 left-3 z-10 flex w-[min(22rem,calc(100%-1.5rem))] flex-col *:pointer-events-auto">
-            <UploadPanel onClose={() => setAdding(false)} />
+            <UploadPanel
+              key={panelKey}
+              onClose={() => setAdding(false)}
+              onAddAnother={() => setPanelKey((k) => k + 1)}
+            />
           </div>
         )}
       </div>

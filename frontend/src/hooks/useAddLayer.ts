@@ -7,10 +7,18 @@ import APIClient from "@/services/api-client";
 
 const apiClient = new APIClient<Layer>("/layers/");
 
+export interface UploadProgress {
+  /** 0..1; it reaches 1 when the upload is sent and the server starts converting. */
+  fraction: number;
+  /** Bytes per second, once the browser can tell. */
+  rate?: number;
+  /** Seconds left, once the browser can tell. */
+  estimated?: number;
+}
+
 interface AddLayerVariables {
   upload: LayerUpload;
-  /** Gets 0..1; it reaches 1 when the upload is sent and the server starts converting. */
-  onUploadProgress?: (fraction: number) => void;
+  onUploadProgress?: (progress: UploadProgress) => void;
   signal?: AbortSignal;
 }
 
@@ -26,7 +34,12 @@ const useAddLayer = () => {
       apiClient.post<PublishedLayer>(toFormData(upload), {
         signal,
         onUploadProgress: (event) => {
-          if (event.total) onUploadProgress?.(event.loaded / event.total);
+          if (event.total)
+            onUploadProgress?.({
+              fraction: event.loaded / event.total,
+              rate: event.rate,
+              estimated: event.estimated,
+            });
         },
       }),
     onSuccess: (layer) => {

@@ -68,7 +68,7 @@ These are not part of M1. Start with 1 and 3.
 - [x] **P1.15 — 2. Check the CRS as the user types (small backend addition).** *Priority: Medium.*
   - Add a GET /api/crs/?q=EPSG:xxxx endpoint that uses pyproj and returns the CRS name, units and area of use. The field then shows "ETRS89 / UTM zone 32N · metres" or "Unknown CRS" as you type, instead of failing after the upload.
   - Later this grows into P3.5's searchable EPSG picker.
-- [ ] **P1.16 — 3. Better feedback during and after the run (frontend only).** *Priority: High.*
+- [x] **P1.16 — 3. Better feedback during and after the run (frontend only).** *Priority: High.*
   - Show upload speed and time remaining, not just a percentage.
   - Turn the long single form into steps: File → Review → Options → Publish.
   - On success, fly the camera to the new layer and offer "Add another".

@@ -1,13 +1,16 @@
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { CircleCheck } from "lucide-react";
+
+import UploadError from "@/components/UploadError";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
 import type PublishedLayer from "@/entities/PublishedLayer";
+import type { UploadProgress } from "@/hooks/useAddLayer";
 import useNow from "@/hooks/useNow";
 
 export type UploadPhase =
   | { kind: "idle" }
-  | { kind: "uploading"; fraction: number }
+  | ({ kind: "uploading" } & UploadProgress)
   | { kind: "converting"; since: number }
   | { kind: "done"; layer: PublishedLayer }
   | { kind: "error"; message: string };
@@ -21,7 +24,11 @@ const UploadStatus = ({ phase }: { phase: UploadPhase }) => {
       return (
         <div className="flex flex-col gap-2 text-sm">
           <Progress value={phase.fraction * 100} />
-          <span className="tabular-nums">Uploading… {Math.round(phase.fraction * 100)}%</span>
+          <span className="tabular-nums">
+            Uploading… {Math.round(phase.fraction * 100)}%
+            {phase.rate !== undefined && ` · ${formatRate(phase.rate)}`}
+            {phase.estimated !== undefined && ` · ${formatElapsed(phase.estimated * 1000)} left`}
+          </span>
         </div>
       );
     case "converting":
@@ -51,14 +58,7 @@ const UploadStatus = ({ phase }: { phase: UploadPhase }) => {
         </Alert>
       );
     case "error":
-      return (
-        <Alert variant="destructive">
-          <CircleAlert />
-          <AlertDescription className="whitespace-pre-line [overflow-wrap:anywhere]">
-            {phase.message}
-          </AlertDescription>
-        </Alert>
-      );
+      return <UploadError message={phase.message} />;
     default:
       return null;
   }
@@ -70,3 +70,8 @@ const formatElapsed = (ms: number): string => {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
+
+const formatRate = (bytesPerSecond: number): string =>
+  bytesPerSecond >= 1e6
+    ? `${(bytesPerSecond / 1e6).toFixed(1)} MB/s`
+    : `${Math.round(bytesPerSecond / 1e3)} kB/s`;
