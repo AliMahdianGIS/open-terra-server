@@ -5,11 +5,11 @@ import UploadError from "@/components/upload/UploadError";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
 import type Job from "@/entities/jobs/Job";
-import type { UploadProgress } from "@/hooks/layers/useAddLayer";
+import type { UploadProgress } from "@/services/tus-upload";
 
 export type UploadPhase =
   | { kind: "idle" }
-  | ({ kind: "uploading" } & UploadProgress)
+  | ({ kind: "uploading"; paused: boolean } & UploadProgress)
   | { kind: "converting"; job: Job }
   | { kind: "done"; job: Job }
   | { kind: "error"; message: string };
@@ -22,10 +22,25 @@ const UploadStatus = ({ phase }: { phase: UploadPhase }) => {
         <div className="flex flex-col gap-2 text-sm">
           <Progress value={phase.fraction * 100} />
           <span className="tabular-nums">
-            Uploading… {Math.round(phase.fraction * 100)}%
-            {phase.rate !== undefined && ` · ${formatRate(phase.rate)}`}
-            {phase.estimated !== undefined && ` · ${formatElapsed(phase.estimated * 1000)} left`}
+            {phase.paused ? (
+              `Paused at ${Math.floor(phase.fraction * 100)}%`
+            ) : phase.fraction >= 1 ? (
+              "Starting the conversion…"
+            ) : (
+              <>
+                Uploading… {Math.floor(phase.fraction * 100)}%
+                {phase.rate !== undefined && ` · ${formatRate(phase.rate)}`}
+                {phase.estimated !== undefined &&
+                  ` · ${formatElapsed(phase.estimated * 1000)} left`}
+              </>
+            )}
           </span>
+          {phase.paused && (
+            <span className="text-xs text-muted-foreground">
+              Resume continues where it stopped, also after closing this page: pick the same
+              file again.
+            </span>
+          )}
         </div>
       );
     case "converting":

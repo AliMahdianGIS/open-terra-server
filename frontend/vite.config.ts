@@ -35,6 +35,9 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": "http://127.0.0.1:8000",
+      // tusd, for resumable uploads. The Host header is kept (the string shorthand would
+      // rewrite it), so the upload URLs tusd returns point back at this server.
+      "/files": { target: "http://127.0.0.1:1080", changeOrigin: false },
     },
   },
   preview: {

@@ -77,8 +77,9 @@ These are not part of M1. Start with 1 and 3.
   - POST returns 202 with a job id. Then GET /api/jobs/{id} reports the current step and percent (runner.py already streams the tool's output line by line, so progress can be read from it). DELETE cancels the job, which run_tool already supports.
   - The user can close the panel and watch progress in the layers panel ("Converting… 45%"). Progress survives a page reload, and cancelling actually works.
   - The plan puts this in P2.3 (Celery + Redis). A small in-process thread pool would work as a stopgap now, but that pulls Phase 2 work forward, so it's your call.
-- [ ] **P3.2 / P3.3 — 5. Later, as already planned.** *Priority: Later.*
+- [x] **P3.2 / P3.3 — 5. Later, as already planned.** *Priority: Later.*
   - Resumable uploads through tusd with pause and resume (P3.2 and P3.3), and dropping a folder instead of a zip.
+  - Done for zips, with pause and resume. Left out: folder upload (not needed), auth and quota checks in the hook (no users before P2.5), and cleanup of uploads that are never published.
 
 I'd start with 1 and 3: they're frontend-only and fit Phase 1. Item 2 is a small addition, and 4 needs your decision on Celery now versus a stopgap.
 
@@ -103,7 +104,7 @@ I'd start with 1 and 3: they're frontend-only and fit Phase 1. Item 2 is a small
 
 - [ ] **P3.1 Layer CRUD API** with title, description, attribution and data license.
 - [ ] **P3.2 Resumable uploads** through tusd, with auth, size and quota checks in its hooks.
-- [ ] **P3.3 Upload UI** with progress, pause/resume and resume after reload. Accept a dropped folder as well as a zip. Keeps the pre-upload check (P1.14) and steps (P1.16).
+- [ ] **P3.3 Upload UI** with progress, pause/resume and resume after reload. Keeps the pre-upload check (P1.14) and steps (P1.16).
 - [ ] **P3.4 Safe archive extraction** (zip-slip and zip-bomb protection) feeding the P1.4 detection.
 - [ ] **P3.5 Publish settings UI.** Show the detected CRS and options; a searchable EPSG picker or pasted WKT when no CRS is found, with a warning when the data is outside the CRS's area of use. Uses the CRS lookup endpoint from P1.15.
 - [ ] **P3.6 Layer pages and job status UI** (progress per step, logs, errors, retry, cancel). Running jobs also show in the layers panel (for example "Converting… 45%") and are still shown after a page reload, so the upload panel can be closed while a job runs.

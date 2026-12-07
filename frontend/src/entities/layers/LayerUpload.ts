@@ -1,6 +1,7 @@
-/** What the upload form sends to POST /api/layers/. */
+/** What the upload form sends to POST /api/layers/ once the zip is on the server. */
 export default interface LayerUpload {
-  file: File;
+  /** ID of the finished tus upload of the zip. */
+  upload: string;
   title: string;
   crs?: string;
   up_axis?: "z" | "y";

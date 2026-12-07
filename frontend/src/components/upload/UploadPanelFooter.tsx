@@ -11,6 +11,8 @@ interface Props {
   /** Whether the current step is complete enough to move on. */
   canGoOn: boolean;
   onBack: () => void;
+  onPauseUpload: () => void;
+  onResumeUpload: () => void;
   onAbortUpload: () => void;
   onAddAnother: () => void;
 }
@@ -22,6 +24,8 @@ const UploadPanelFooter = ({
   isLast,
   canGoOn,
   onBack,
+  onPauseUpload,
+  onResumeUpload,
   onAbortUpload,
   onAddAnother,
 }: Props) => {
@@ -30,9 +34,20 @@ const UploadPanelFooter = ({
   switch (phase.kind) {
     case "uploading":
       return (
-        <Button type="button" variant="outline" onClick={onAbortUpload}>
-          Cancel
-        </Button>
+        <>
+          <Button type="button" variant="ghost" onClick={onAbortUpload}>
+            Cancel
+          </Button>
+          {phase.fraction < 1 && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={phase.paused ? onResumeUpload : onPauseUpload}
+            >
+              {phase.paused ? "Resume" : "Pause"}
+            </Button>
+          )}
+        </>
       );
     case "converting":
       return (

@@ -9,7 +9,7 @@ Open Terra Server is a self-hostable platform for publishing city-scale 3D layer
 - [project-scope.md](project-scope.md): what v1 includes and excludes.
 - [implementation-plan.md](implementation-plan.md): phases and tasks. Task IDs like `P1.7` are used in commits and issues.
 
-Current state: early Phase 1 (convert formats to 3D Tiles). There is a Django API with `/api/health/`, `/api/map-config/` and `/api/crs/?q=` (describes a typed CRS), a React + CesiumJS globe, and `apps.conversion` with a `convert` management command for OBJ → 3D Tiles (Obj2Tiles, path from `OBJ2TILES_PATH`). `POST /api/layers/` takes a zip of OBJ files and returns `202` with a `Job`; a Celery worker (Redis broker) extracts it safely, converts it and adds a `Layer` (files under `LAYERS_DIR`). `/api/jobs/` reports progress and `DELETE /api/jobs/{id}/` cancels. The map has an upload panel, and the layers panel shows running jobs. Nothing else is built yet.
+Current state: early Phase 1 (convert formats to 3D Tiles). There is a Django API with `/api/health/`, `/api/map-config/` and `/api/crs/?q=` (describes a typed CRS), a React + CesiumJS globe, and `apps.conversion` with a `convert` management command for OBJ → 3D Tiles (Obj2Tiles, path from `OBJ2TILES_PATH`). The browser uploads a zip of OBJ files through tusd (resumable, pause/resume; Django checks each new upload in tusd's pre-create hook at `/api/uploads/tus-hook/`), then `POST /api/layers/` takes the finished upload's ID (or a zip sent directly) and returns `202` with a `Job`; a Celery worker (Redis broker) extracts it safely, converts it and adds a `Layer` (files under `LAYERS_DIR`). `/api/jobs/` reports progress and `DELETE /api/jobs/{id}/` cancels. The map has an upload panel, and the layers panel shows running jobs. Nothing else is built yet.
 
 ## Scope discipline
 
@@ -40,13 +40,16 @@ uv sync                            # install, dev tools included
 uv add <pkg> / uv add --dev <pkg>  # add a dependency; updates pyproject.toml and uv.lock
 uv run python manage.py runserver  # serves http://127.0.0.1:8000
 uv run celery -A config worker -l info  # converts uploads; needs Redis (--pool=solo on Windows)
+# tusd (binary from github.com/tus/tusd/releases) receives uploads; same folder as TUS_UPLOAD_DIR
+tusd -host 127.0.0.1 -port 1080 -upload-dir data/uploads -behind-proxy \
+  -hooks-http http://127.0.0.1:8000/api/uploads/tus-hook/ -hooks-enabled-events pre-create
 uv run pytest                      # tests
 uv run ruff check .                # lint
 uv run ruff format .               # format
 
 # frontend (run in frontend/)
 npm install
-npm run dev                        # serves http://127.0.0.1:5173 and forwards /api to :8000
+npm run dev                        # serves http://127.0.0.1:5173; forwards /api to :8000, /files to tusd :1080
 npm run build                      # type check + production build
 ```
 

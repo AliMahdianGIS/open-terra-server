@@ -8,6 +8,7 @@ from pyproj.exceptions import CRSError
 from rest_framework import serializers
 
 from apps.core.models import Job, Layer
+from apps.core.uploads import ID_PATTERN
 
 ErrorSerializer = inline_serializer("Error", {"detail": serializers.CharField()})
 
@@ -49,9 +50,15 @@ class JobSerializer(serializers.ModelSerializer):
 
 
 class LayerUploadSerializer(serializers.Serializer):
-    """A zip of OBJ files to publish as a layer, with conversion settings."""
+    """A zip of OBJ files to publish as a layer, with conversion settings. The zip comes in
+    ``file``, or as a finished tus upload named in ``upload``."""
 
-    file = serializers.FileField(help_text="Zip archive with the OBJ files (.mtl, textures, .prj).")
+    file = serializers.FileField(
+        required=False, help_text="Zip archive with the OBJ files (.mtl, textures, .prj)."
+    )
+    upload = serializers.RegexField(
+        ID_PATTERN, required=False, help_text="ID of a finished tus upload (at /files/) of a zip."
+    )
     title = serializers.CharField(max_length=255)
     name = serializers.SlugField(
         max_length=100,
@@ -74,6 +81,11 @@ class LayerUploadSerializer(serializers.Serializer):
         if not value.name.lower().endswith(".zip"):
             raise serializers.ValidationError("Upload a .zip file.")
         return value
+
+    def validate(self, attrs: dict) -> dict:
+        if ("file" in attrs) == ("upload" in attrs):
+            raise serializers.ValidationError("Give either file or upload.")
+        return attrs
 
     def validate_crs(self, value: str) -> CRS | None:
         # Parsed here, not by the converter, which also accepts server file paths.

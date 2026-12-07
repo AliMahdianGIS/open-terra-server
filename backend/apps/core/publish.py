@@ -1,6 +1,7 @@
 """Publish an uploaded zip of OBJ files as a layer: extract, convert to 3D Tiles, register.
 
-The request saves the zip and queues a ``Job`` (``start_job``); a Celery worker then runs it
+The zip comes with the request or as a finished tus upload (see ``apps.core.uploads``). The
+request puts it in place and queues a ``Job`` (``start_job``); a Celery worker then runs it
 (``run_job``). Each layer gets its own folder under ``LAYERS_DIR``::
 
     <LAYERS_DIR>/<name>/upload.zip  the upload, until it is extracted
@@ -28,6 +29,7 @@ from apps.conversion.archive import extract_zip
 from apps.conversion.obj_to_3dtiles import ObjOptions, convert_obj
 from apps.conversion.runner import ConversionCancelled, ConversionError
 from apps.core.models import Job, Layer
+from apps.core.uploads import take_upload
 
 NAME_MAX = Layer._meta.get_field("name").max_length
 logger = logging.getLogger(__name__)
@@ -38,17 +40,20 @@ class NameTakenError(ConversionError):
 
 
 def start_job(
-    upload: UploadedFile, title: str, options: ObjOptions, name: str | None = None
+    upload: UploadedFile | str, title: str, options: ObjOptions, name: str | None = None
 ) -> Job:
-    """Save the upload in a new layer folder and create a queued job for it. The caller
-    queues the job's task."""
+    """Put the zip (sent with the request, or the ID of a finished tus upload) in a new layer
+    folder and create a queued job for it. The caller queues the job's task."""
     layers_dir = Path(settings.LAYERS_DIR)
     layers_dir.mkdir(parents=True, exist_ok=True)
     name, folder = _reserve(layers_dir, name, title)
     try:
-        with (folder / "upload.zip").open("wb") as out:
-            for chunk in upload.chunks():
-                out.write(chunk)
+        if isinstance(upload, str):
+            take_upload(upload, folder / "upload.zip")
+        else:
+            with (folder / "upload.zip").open("wb") as out:
+                for chunk in upload.chunks():
+                    out.write(chunk)
         if options.crs is not None and not isinstance(options.crs, str):
             options = dataclasses.replace(options, crs=options.crs.to_json())
         return Job.objects.create(

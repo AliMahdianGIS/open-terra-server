@@ -16,8 +16,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import type LayerUpload from "@/entities/layers/LayerUpload";
-import useLayerUpload from "@/hooks/layers/useLayerUpload";
+import useLayerUpload, { type LayerFields } from "@/hooks/layers/useLayerUpload";
 import useZipCheck from "@/hooks/layers/useZipCheck";
 
 const STEPS = ["File", "Review", "Options", "Publish"] as const;
@@ -42,7 +41,7 @@ const UploadPanel = ({ onClose, onAddAnother }: Props) => {
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [options, setOptions] = useState<LayerOptions>(DEFAULT_OPTIONS);
-  const { phase, start, abort } = useLayerUpload();
+  const { phase, start, pause, resume, abort } = useLayerUpload();
   const zipCheck = useZipCheck(file);
   const prjCrs = zipCheck.data?.prjCrs;
   const zipErrors = zipCheck.data?.errors ?? [];
@@ -69,7 +68,7 @@ const UploadPanel = ({ onClose, onAddAnother }: Props) => {
     if (step < PUBLISH) {
       if (canLeave[step]) setStep(step + 1);
     } else if (file && (phase.kind === "idle" || phase.kind === "error")) {
-      start(toLayerUpload(file, title, options));
+      void start(file, toLayerFields(title, options));
     }
   };
 
@@ -85,7 +84,7 @@ const UploadPanel = ({ onClose, onAddAnother }: Props) => {
               size="icon-sm"
               aria-label="Close"
               onClick={onClose}
-              disabled={phase.kind === "uploading"}
+              disabled={phase.kind === "uploading" && !phase.paused}
             >
               <X />
             </Button>
@@ -130,6 +129,8 @@ const UploadPanel = ({ onClose, onAddAnother }: Props) => {
             isLast={step === PUBLISH}
             canGoOn={canLeave[step] ?? true}
             onBack={() => setStep(step - 1)}
+            onPauseUpload={pause}
+            onResumeUpload={resume}
             onAbortUpload={abort}
             onAddAnother={onAddAnother}
           />
@@ -141,8 +142,7 @@ const UploadPanel = ({ onClose, onAddAnother }: Props) => {
 
 export default UploadPanel;
 
-const toLayerUpload = (file: File, title: string, options: LayerOptions): LayerUpload => ({
-  file,
+const toLayerFields = (title: string, options: LayerOptions): LayerFields => ({
   title: title.trim(),
   crs: options.crs.trim() || undefined,
   up_axis: options.upAxis,

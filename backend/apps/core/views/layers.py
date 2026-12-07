@@ -4,7 +4,7 @@ from drf_spectacular.utils import extend_schema
 from kombu.exceptions import OperationalError
 from rest_framework import status
 from rest_framework.decorators import api_view, parser_classes, permission_classes
-from rest_framework.parsers import MultiPartParser
+from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -25,14 +25,18 @@ from apps.core.tasks import convert_layer
 @extend_schema(methods=["GET"], responses=LayerSerializer(many=True))
 @extend_schema(
     methods=["POST"],
-    request={"multipart/form-data": LayerUploadSerializer},
+    request={
+        "application/json": LayerUploadSerializer,
+        "multipart/form-data": LayerUploadSerializer,
+    },
     responses={202: JobSerializer, 400: ErrorSerializer, 503: ErrorSerializer},
-    description="Upload a zip of OBJ files to convert to 3D Tiles and add as a layer. "
-    "Returns the conversion job; follow it at /api/jobs/{id}/.",
+    description="Publish a zip of OBJ files, converted to 3D Tiles, as a layer: sent as file, "
+    "or uploaded through tus and named in upload. Returns the conversion job; follow it at "
+    "/api/jobs/{id}/.",
 )
 @api_view(["GET", "POST"])
 @permission_classes([AllowAny])
-@parser_classes([MultiPartParser])
+@parser_classes([JSONParser, MultiPartParser])
 def layer_list(request: Request) -> Response:
     """GET: all layers, each with the URL of its root tileset JSON. POST: queue a new layer."""
     if request.method == "GET":
@@ -49,7 +53,8 @@ def layer_list(request: Request) -> Response:
         height_unit_factor=data.get("height_unit_factor"),
     )
     try:
-        job = start_job(data["file"], data["title"], options, data.get("name"))
+        upload = data["file"] if "file" in data else data["upload"]
+        job = start_job(upload, data["title"], options, data.get("name"))
     except ConversionError as exc:
         return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
     try:

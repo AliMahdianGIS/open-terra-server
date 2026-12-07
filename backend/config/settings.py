@@ -109,6 +109,10 @@ OBJ2TILES_PATH = env("OBJ2TILES_PATH")
 # Published layers: each gets <LAYERS_DIR>/<name>/source (the extracted upload) and /tiles.
 LAYERS_DIR = Path(env("LAYERS_DIR", default="") or BASE_DIR / "data" / "layers")
 
+# Resumable uploads: tusd stores them here (its -upload-dir) and Django takes finished ones
+# from here, so both must see the same folder.
+TUS_UPLOAD_DIR = Path(env("TUS_UPLOAD_DIR", default="") or BASE_DIR / "data" / "uploads")
+
 # Limits for uploaded zips, checked on the unpacked contents (zip-bomb protection).
 UPLOAD_MAX_BYTES = env("UPLOAD_MAX_BYTES")
 UPLOAD_MAX_FILES = env("UPLOAD_MAX_FILES")
