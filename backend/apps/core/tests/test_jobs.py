@@ -13,12 +13,12 @@ from kombu.exceptions import OperationalError
 from apps.conversion.tests.helpers import SITES
 from apps.core.models import Job, Layer
 from apps.core.publish import run_job
-from apps.core.test_upload import dataset_zip
+from apps.core.tests.test_upload import dataset_zip
 
 
 @pytest.fixture
 def queued(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Job:
-    monkeypatch.setattr("apps.core.views.convert_layer.delay", lambda job_id: None)
+    monkeypatch.setattr("apps.core.views.layers.convert_layer.delay", lambda job_id: None)
     site = SITES[2]
     response = Client().post("/api/layers/", {"file": dataset_zip(tmp_path, site), "title": "Q"})
     assert response.status_code == 202, response.content
@@ -93,7 +93,7 @@ def test_unreachable_queue_is_503_and_leaves_nothing(
     def fail(job_id: str) -> None:
         raise OperationalError("connection refused")
 
-    monkeypatch.setattr("apps.core.views.convert_layer.delay", fail)
+    monkeypatch.setattr("apps.core.views.layers.convert_layer.delay", fail)
     response = Client().post(
         "/api/layers/", {"file": dataset_zip(tmp_path, SITES[0]), "title": "X"}
     )

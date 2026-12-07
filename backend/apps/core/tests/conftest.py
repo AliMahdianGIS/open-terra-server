@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from django.test import override_settings
 
-FAKE = [sys.executable, str(Path(__file__).parents[1] / "conversion/tests/fake_obj2tiles.py")]
+FAKE = [sys.executable, str(Path(__file__).parents[2] / "conversion/tests/fake_obj2tiles.py")]
 
 
 @pytest.fixture(autouse=True)

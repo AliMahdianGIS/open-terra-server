@@ -2,11 +2,14 @@ from pathlib import Path
 
 from django.core.files.uploadedfile import UploadedFile
 from django.urls import reverse
+from drf_spectacular.utils import inline_serializer
 from pyproj import CRS
 from pyproj.exceptions import CRSError
 from rest_framework import serializers
 
 from apps.core.models import Job, Layer
+
+ErrorSerializer = inline_serializer("Error", {"detail": serializers.CharField()})
 
 
 def crs_from_text(text: str) -> CRS:
