@@ -15,6 +15,7 @@ Current state: early Phase 1 (convert formats to 3D Tiles). There is a Django AP
 
 - Build only what is asked. Don't add plan items that weren't requested, such as Docker, auth or PostGIS models.
 - Follow the stack decisions in the plan's "Guiding decisions" table. Don't swap libraries without asking.
+- Use the `ponytail` skill for every task: the smallest change that fully solves it, and short replies.
 
 ## Worldwide data, never one sample
 
