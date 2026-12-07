@@ -1,10 +1,10 @@
 import { LocateFixed } from "lucide-react";
 
-import JobItem from "@/components/JobItem";
+import JobItem from "@/components/layers/JobItem";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import useJobs from "@/hooks/useJobs";
-import useLayers from "@/hooks/useLayers";
+import useJobs from "@/hooks/jobs/useJobs";
+import useLayers from "@/hooks/layers/useLayers";
 import { flyToTilesets } from "@/services/tilesets";
 import useMapStore from "@/store";
 

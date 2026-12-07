@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { type default as Job, isActive } from "@/entities/Job";
-import { jobsClient } from "@/hooks/useJobs";
+import { type default as Job, isActive } from "@/entities/jobs/Job";
+import { jobsClient } from "@/hooks/jobs/useJobs";
 
 /** One job, refreshed until it finishes; then the layers and the job list reload. */
 const useJob = (id: string | undefined) => {

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { jobsClient } from "@/hooks/useJobs";
+import { jobsClient } from "@/hooks/jobs/useJobs";
 
 /** Cancels a converting job, or dismisses a finished one. */
 const useCancelJob = () => {

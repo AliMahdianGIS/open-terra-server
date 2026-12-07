@@ -1,5 +1,5 @@
-import UploadStatus, { type UploadPhase } from "@/components/UploadStatus";
-import useCrsInfo from "@/hooks/useCrsInfo";
+import UploadStatus, { type UploadPhase } from "@/components/upload/UploadStatus";
+import useCrsInfo from "@/hooks/map/useCrsInfo";
 
 interface Props {
   fileName: string | undefined;

@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import useCrsInfo from "@/hooks/useCrsInfo";
+import useCrsInfo from "@/hooks/map/useCrsInfo";
 
 /** Conversion settings as the form holds them (the height offset as typed). */
 export interface LayerOptions {

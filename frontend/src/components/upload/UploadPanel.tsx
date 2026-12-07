@@ -1,12 +1,12 @@
 import { X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
-import FileStep from "@/components/FileStep";
-import OptionsStep, { type LayerOptions } from "@/components/OptionsStep";
-import PublishStep from "@/components/PublishStep";
-import ReviewStep from "@/components/ReviewStep";
-import StepBar from "@/components/StepBar";
-import UploadPanelFooter from "@/components/UploadPanelFooter";
+import FileStep from "@/components/upload/FileStep";
+import OptionsStep, { type LayerOptions } from "@/components/upload/OptionsStep";
+import PublishStep from "@/components/upload/PublishStep";
+import ReviewStep from "@/components/upload/ReviewStep";
+import StepBar from "@/components/upload/StepBar";
+import UploadPanelFooter from "@/components/upload/UploadPanelFooter";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -16,9 +16,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import type LayerUpload from "@/entities/LayerUpload";
-import useLayerUpload from "@/hooks/useLayerUpload";
-import useZipCheck from "@/hooks/useZipCheck";
+import type LayerUpload from "@/entities/layers/LayerUpload";
+import useLayerUpload from "@/hooks/layers/useLayerUpload";
+import useZipCheck from "@/hooks/layers/useZipCheck";
 
 const STEPS = ["File", "Review", "Options", "Publish"] as const;
 const PUBLISH = STEPS.length - 1;

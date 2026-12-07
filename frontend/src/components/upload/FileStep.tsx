@@ -1,4 +1,4 @@
-import FileDrop from "@/components/FileDrop";
+import FileDrop from "@/components/upload/FileDrop";
 import FormField from "@/components/FormField";
 
 interface Props {

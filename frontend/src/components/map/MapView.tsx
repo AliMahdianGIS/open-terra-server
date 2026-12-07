@@ -9,7 +9,7 @@ import {
 } from "cesium";
 import { useEffect, useRef } from "react";
 
-import useMapConfig from "@/hooks/useMapConfig";
+import useMapConfig from "@/hooks/map/useMapConfig";
 import useMapStore from "@/store";
 
 /**

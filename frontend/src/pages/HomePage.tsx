@@ -1,9 +1,9 @@
 import { useState } from "react";
 
-import LayerTilesets from "@/components/LayerTilesets";
-import MapView from "@/components/MapView";
-import Sidebar from "@/components/Sidebar";
-import UploadPanel from "@/components/UploadPanel";
+import LayerTilesets from "@/components/map/LayerTilesets";
+import MapView from "@/components/map/MapView";
+import Sidebar from "@/components/layout/Sidebar";
+import UploadPanel from "@/components/upload/UploadPanel";
 
 /**
  * The layer sidebar docked beside the globe (below it on small screens), with the

@@ -1,7 +1,7 @@
 import type { Viewer } from "cesium";
 import { useEffect, useRef } from "react";
 
-import useLayers from "@/hooks/useLayers";
+import useLayers from "@/hooks/layers/useLayers";
 import { loadTilesets, showTilesets } from "@/services/tilesets";
 import useMapStore from "@/store";
 

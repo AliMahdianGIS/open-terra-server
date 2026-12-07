@@ -1,6 +1,6 @@
 import { isRouteErrorResponse, Link, useRouteError } from "react-router";
 
-import Wordmark from "@/components/Wordmark";
+import Wordmark from "@/components/layout/Wordmark";
 import { Button } from "@/components/ui/button";
 
 const ErrorPage = () => {

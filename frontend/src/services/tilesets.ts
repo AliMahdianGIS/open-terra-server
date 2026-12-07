@@ -1,6 +1,6 @@
 import { BoundingSphere, Cesium3DTileset, type Viewer } from "cesium";
 
-import type Layer from "@/entities/Layer";
+import type Layer from "@/entities/layers/Layer";
 
 /**
  * Loads the layers' 3D Tiles tilesets in parallel, keyed by layer name.

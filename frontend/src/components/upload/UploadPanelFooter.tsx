@@ -1,6 +1,6 @@
-import type { UploadPhase } from "@/components/UploadStatus";
+import type { UploadPhase } from "@/components/upload/UploadStatus";
 import { Button } from "@/components/ui/button";
-import useCancelJob from "@/hooks/useCancelJob";
+import useCancelJob from "@/hooks/jobs/useCancelJob";
 
 interface Props {
   phase: UploadPhase;

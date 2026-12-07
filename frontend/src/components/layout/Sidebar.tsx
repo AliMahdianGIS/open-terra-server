@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 
-import LayersPanel from "@/components/LayersPanel";
-import Wordmark from "@/components/Wordmark";
+import LayersPanel from "@/components/layers/LayersPanel";
+import Wordmark from "@/components/layout/Wordmark";
 import { Button } from "@/components/ui/button";
 
 interface Props {

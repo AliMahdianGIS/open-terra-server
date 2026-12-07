@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import type CrsInfo from "@/entities/CrsInfo";
+import type CrsInfo from "@/entities/map/CrsInfo";
 import APIClient from "@/services/api-client";
 
 const apiClient = new APIClient<CrsInfo>("/crs/");

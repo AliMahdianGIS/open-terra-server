@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import type Job from "@/entities/Job";
-import type LayerUpload from "@/entities/LayerUpload";
+import type Job from "@/entities/jobs/Job";
+import type LayerUpload from "@/entities/layers/LayerUpload";
 import APIClient from "@/services/api-client";
 
 const apiClient = new APIClient<Job>("/layers/");

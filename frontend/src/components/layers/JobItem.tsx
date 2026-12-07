@@ -2,8 +2,8 @@ import { CircleAlert, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { type default as Job, isActive } from "@/entities/Job";
-import useCancelJob from "@/hooks/useCancelJob";
+import { type default as Job, isActive } from "@/entities/jobs/Job";
+import useCancelJob from "@/hooks/jobs/useCancelJob";
 
 /** A layer still converting (with its progress and a cancel button), or one that failed. */
 const JobItem = ({ job }: { job: Job }) => {

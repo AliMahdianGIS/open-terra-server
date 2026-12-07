@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { UploadPhase } from "@/components/UploadStatus";
-import type Job from "@/entities/Job";
-import type LayerUpload from "@/entities/LayerUpload";
-import useAddLayer, { type UploadProgress } from "@/hooks/useAddLayer";
-import useJob from "@/hooks/useJob";
+import type { UploadPhase } from "@/components/upload/UploadStatus";
+import type Job from "@/entities/jobs/Job";
+import type LayerUpload from "@/entities/layers/LayerUpload";
+import useAddLayer, { type UploadProgress } from "@/hooks/layers/useAddLayer";
+import useJob from "@/hooks/jobs/useJob";
 import { isCancel } from "@/services/api-client";
 
 /**

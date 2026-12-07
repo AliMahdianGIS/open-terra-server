@@ -1,5 +1,5 @@
 import FormField from "@/components/FormField";
-import ZipSummary from "@/components/ZipSummary";
+import ZipSummary from "@/components/upload/ZipSummary";
 import { Input } from "@/components/ui/input";
 import type { ZipCheck } from "@/services/zip-check";
 

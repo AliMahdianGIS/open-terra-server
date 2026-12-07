@@ -1,4 +1,4 @@
-import type Layer from "./Layer";
+import type Layer from "@/entities/layers/Layer";
 
 /** A background conversion of an uploaded zip into a layer, as /api/jobs/ returns it. */
 export default interface Job {

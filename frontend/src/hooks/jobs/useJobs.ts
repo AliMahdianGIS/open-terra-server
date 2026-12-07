@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { type default as Job, isActive } from "@/entities/Job";
+import { type default as Job, isActive } from "@/entities/jobs/Job";
 import APIClient from "@/services/api-client";
 
 export const jobsClient = new APIClient<Job>("/jobs/");

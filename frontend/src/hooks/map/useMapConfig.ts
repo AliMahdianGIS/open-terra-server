@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import type MapConfig from "@/entities/MapConfig";
+import type MapConfig from "@/entities/map/MapConfig";
 import APIClient from "@/services/api-client";
 
 const apiClient = new APIClient<MapConfig>("/map-config/");

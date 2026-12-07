@@ -1,11 +1,11 @@
 import { CircleCheck } from "lucide-react";
 
-import UploadError from "@/components/UploadError";
+import UploadError from "@/components/upload/UploadError";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
-import type Job from "@/entities/Job";
-import type { UploadProgress } from "@/hooks/useAddLayer";
+import type Job from "@/entities/jobs/Job";
+import type { UploadProgress } from "@/hooks/layers/useAddLayer";
 
 export type UploadPhase =
   | { kind: "idle" }
