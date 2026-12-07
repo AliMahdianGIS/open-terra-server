@@ -83,6 +83,30 @@ These are not part of M1. Start with 1 and 3.
 
 I'd start with 1 and 3: they're frontend-only and fit Phase 1. Item 2 is a small addition, and 4 needs your decision on Celery now versus a stopgap.
 
+### Rendering quality of converted OBJ (alongside Phase 1)
+
+Untextured OBJ layers render as flat grey shapes. Testing Obj2Tiles 1.11 on an untextured, color-only sample found two causes:
+
+- **Material colors are lost.** When an `.mtl` material has a color (`Kd`) but no texture (`map_Kd`), Obj2Tiles drops it in its split stage (the intermediate OBJ has no `mtllib` or `usemtl`), and every tile gets one 50 % grey `default` material. This happens on unmodified input, so our OBJ rewrite is not the cause.
+- **There is no shading.** The output glTF holds only `POSITION`, with no `NORMAL`, even when the input OBJ has `vn` lines. Without normals CesiumJS draws every face in one flat color, so roofs and walls blend together.
+
+Adding normals before Obj2Tiles therefore doesn't help; fixes must work around Obj2Tiles or run after it. Test every fix on textured and untextured corpus samples from several sources (P1.1), not only the sample that showed the problem.
+
+- [ ] **P1.18 — 1. Shade in the viewer (frontend only).** *Priority: High.*
+  - A Cesium `CustomShader` computes face normals on the GPU from screen-space derivatives of the position (`dFdx` / `dFdy`) and lights the faces, so walls and roofs are distinct. Works for any dataset; it doesn't bring back the colors.
+  - Apply it only to tiles without normals, or let the backend flag such layers, so textured and lit data keeps its own look.
+- [ ] **P1.19 — 2. Add normals after conversion (backend).** *Priority: Medium.*
+  - Post-process the `.glb` files Obj2Tiles writes to compute normals (for example with glTF-Transform). This starts the geometry toolkit planned in P1.10 (`tools/geometry/`).
+  - Once done, the shader from P1.18 is only needed for layers converted before it.
+- [ ] **P1.20 — 3. Keep material colors through Obj2Tiles (backend, needs a test first).** *Priority: Medium.*
+  - While rewriting the OBJ, bake color-only materials into a small palette texture (one block of pixels per material) and give each face texture coordinates (`vt`) at its material's block. Obj2Tiles keeps textured materials, so the colors should survive.
+  - Risk: texture compression (`--texture-quality`) and LOD downscaling (`--lod-texture-scale`) can blur colors at block edges. Use blocks large enough to stay clean at every LOD, and check this before building it.
+- [ ] **P1.21 — 4. Another converter for untextured OBJ (decision needed).** *Priority: Fallback if 3 fails.*
+  - obj2gltf + `3d-tiles-tools` keeps `Kd` colors and normals; P1.2 already names it as the alternative to Obj2Tiles.
+  - Swapping or adding a converter is a stack decision; record it in the P1.2 ADR.
+
+Start with 1 so layers are readable now, then try 3 and fall back to 4 if it fails. Attribute-driven styling remains Phase 8.
+
 ---
 
 ## Phase 2 — Platform foundation
