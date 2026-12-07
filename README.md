@@ -18,8 +18,7 @@ An open-source, self-hostable platform for uploading, converting, publishing and
 
 - [uv](https://docs.astral.sh/uv/), the Python package manager. Install it with `winget install astral-sh.uv` on Windows, or see the uv docs for other systems. uv installs Python 3.12 or newer itself if it is missing.
 - Node.js 18 or newer, with npm
-- [Redis](https://redis.io/), for the conversion job queue (Celery). On Ubuntu `sudo apt install redis-server`; on Windows run it in WSL or Docker (`docker run -p 6379:6379 redis`). Set `CELERY_BROKER_URL` if it isn't at `redis://127.0.0.1:6379/0`.
-- [tusd](https://github.com/tus/tusd), which receives uploads so they can be paused and resumed. Download the binary for your system from its [releases](https://github.com/tus/tusd/releases) and put it on `PATH`, or run it with Docker (see [Running tusd](#running-tusd)).
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose, to run [Redis](https://redis.io/) (the conversion job queue) and [tusd](https://github.com/tus/tusd) (receives uploads so they can be paused and resumed). To run them without Docker, see [Without Docker](#without-docker).
 
 ## Backend setup
 
@@ -130,55 +129,48 @@ Other commands:
 
 ## Running the app
 
-After setup, start these four processes each time you work on the app, each in its own terminal. Redis must be running too.
-
-```sh
-# 1. API (in backend/)
-uv run python manage.py runserver
-
-# 2. Conversion worker (in backend/); add --pool=solo on Windows
-uv run celery -A config worker -l info
-
-# 3. Upload server (in backend/); see "Running tusd" below
-tusd -host 127.0.0.1 -port 1080 -upload-dir data/uploads -behind-proxy \
-  -hooks-http http://127.0.0.1:8000/api/uploads/tus-hook/ -hooks-enabled-events pre-create
-
-# 4. Frontend (in frontend/)
-npm run dev
-```
-
-Then open http://127.0.0.1:5173. If the worker isn't running, uploaded layers stay at "Waiting…" until it starts. Jobs wait in the Redis queue, so none are lost.
-
-### Running tusd
-
-The browser sends zips to tusd, which the Vite dev server reaches at `/files/` (proxied to `127.0.0.1:1080`). Before accepting an upload, tusd asks Django through the hook URL; once the upload is finished, Django moves the zip out of tusd's folder. So `-upload-dir` must be the same folder as `TUS_UPLOAD_DIR` (default `backend/data/uploads`, which `data/uploads` is when run from `backend/`).
-
-With the binary, run the command above from `backend/`. In PowerShell, put it on one line (or end lines with a backtick instead of `\`).
-
-With Docker on Ubuntu, host networking lets tusd reach Django at `127.0.0.1`; `--user` makes the uploaded files yours, so Django can move them:
-
-```sh
-# in backend/
-docker run --rm --name tusd --network host --user "$(id -u):$(id -g)" \
-  -v "$PWD/data/uploads:/data" \
-  tusproject/tusd:v2.10.4 -host 127.0.0.1 -port 1080 -upload-dir /data -behind-proxy \
-  -hooks-http http://127.0.0.1:8000/api/uploads/tus-hook/ -hooks-enabled-events pre-create
-```
-
-With Docker Desktop on Windows, tusd reaches Django at `host.docker.internal` instead:
-
-```powershell
-# in backend/
-docker run --rm --name tusd -p 127.0.0.1:1080:1080 -v "${PWD}\data\uploads:/data" tusproject/tusd:v2.10.4 -host 0.0.0.0 -port 1080 -upload-dir /data -behind-proxy -hooks-http http://host.docker.internal:8000/api/uploads/tus-hook/ -hooks-enabled-events pre-create
-```
-
-Django then sees that host name, so allow it in `backend/.env`:
+Once, before the first run, let tusd's container call Django by adding this to `backend/.env`:
 
 ```
 ALLOWED_HOSTS=localhost,127.0.0.1,host.docker.internal
 ```
 
-If tusd isn't running, uploads fail with "Could not reach the upload server."
+Then, each time you work on the app:
+
+```sh
+# 1. Redis and tusd (in the repo root). Runs in the background, so this terminal is free again.
+docker compose up -d
+
+# 2. API (in backend/). On Linux use: runserver 0.0.0.0:8000, so the tusd container can reach it.
+uv run python manage.py runserver
+
+# 3. Conversion worker (in backend/). --pool=solo is needed on Windows only.
+uv run celery -A config worker -l info --pool=solo
+
+# 4. Frontend (in frontend/)
+npm run dev
+```
+
+Steps 2 to 4 keep running, so each needs its own terminal. Open http://127.0.0.1:5173. When you're done, stop Redis and tusd with `docker compose down`.
+
+If the worker isn't running, uploaded layers stay at "Waiting…" until it starts. Jobs wait in the Redis queue, so none are lost. If tusd isn't running, uploads fail with "Could not reach the upload server."
+
+On Linux, tusd runs as user ID 1000 so Django can move the uploaded files. If your ID is different, start it with `UID=$(id -u) GID=$(id -g) docker compose up -d`.
+
+### How uploads flow
+
+The browser sends zips to tusd, which the Vite dev server reaches at `/files/` (proxied to `127.0.0.1:1080`). Before accepting an upload, tusd asks Django through its hook URL; once the upload is finished, Django moves the zip out of tusd's folder. So tusd's upload folder must be the same as `TUS_UPLOAD_DIR` (default `backend/data/uploads`, which `docker-compose.yaml` mounts).
+
+### Without Docker
+
+Install Redis yourself (on Ubuntu `sudo apt install redis-server`) and set `CELERY_BROKER_URL` if it isn't at `redis://127.0.0.1:6379/0`. Download the tusd binary from its [releases](https://github.com/tus/tusd/releases), and in place of step 1 run it from `backend/` in its own terminal:
+
+```sh
+tusd -host 127.0.0.1 -port 1080 -upload-dir data/uploads -behind-proxy \
+  -hooks-http http://127.0.0.1:8000/api/uploads/tus-hook/ -hooks-enabled-events pre-create
+```
+
+In PowerShell, put it on one line. Without Docker, the `ALLOWED_HOSTS` change and `0.0.0.0` aren't needed.
 
 ## Running the tests
 

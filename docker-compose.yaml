@@ -1,0 +1,20 @@
+# Dev services: Redis and tusd. Django, the worker and Vite still run on the host.
+# Start with `docker compose up -d`, stop with `docker compose down`.
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    restart: unless-stopped
+
+  tusd:
+    image: tusproject/tusd:v2.10.4
+    # Owns the uploads as your user on Linux, so Django can move them.
+    user: "${UID:-1000}:${GID:-1000}"
+    ports: ["127.0.0.1:1080:1080"]
+    volumes: ["./backend/data/uploads:/data"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    command: >
+      -host 0.0.0.0 -port 1080 -upload-dir /data -behind-proxy
+      -hooks-http ${TUS_HOOK_URL:-http://host.docker.internal:8000/api/uploads/tus-hook/}
+      -hooks-enabled-events pre-create
+    restart: unless-stopped

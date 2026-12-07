@@ -27,6 +27,7 @@ The system must work for city data from anywhere. Never hard-code a CRS, units, 
 |---|---|
 | `backend/` | Django + DRF API. `config/` holds settings and URLs; all apps live in `apps/` (e.g. `apps/core/`, `apps/conversion/`), registered as `apps.<name>` |
 | `frontend/` | React + Vite + TypeScript app with CesiumJS |
+| `docker-compose.yaml` | Dev-only Redis and tusd. The full stack (P2.4) is not built yet |
 | `docs/` | Project docs, such as the reference test corpus ([test-corpus.md](docs/test-corpus.md)) |
 
 Planned folders that don't exist yet: `tools/geometry/` (Node.js glTF toolkit) and `docker/`.
@@ -39,14 +40,16 @@ The backend uses **uv only**. Don't add `requirements.txt` files or use bare `pi
 # backend (run in backend/)
 uv sync                            # install, dev tools included
 uv add <pkg> / uv add --dev <pkg>  # add a dependency; updates pyproject.toml and uv.lock
-uv run python manage.py runserver  # serves http://127.0.0.1:8000
+uv run python manage.py runserver  # serves http://127.0.0.1:8000 (0.0.0.0:8000 on Linux, for tusd's container)
 uv run celery -A config worker -l info  # converts uploads; needs Redis (--pool=solo on Windows)
-# tusd (binary from github.com/tus/tusd/releases) receives uploads; same folder as TUS_UPLOAD_DIR
-tusd -host 127.0.0.1 -port 1080 -upload-dir data/uploads -behind-proxy \
-  -hooks-http http://127.0.0.1:8000/api/uploads/tus-hook/ -hooks-enabled-events pre-create
 uv run pytest                      # tests
 uv run ruff check .                # lint
 uv run ruff format .               # format
+
+# Redis and tusd (run in the repo root): docker-compose.yaml, dev only.
+# tusd mounts backend/data/uploads (= TUS_UPLOAD_DIR) and calls Django's hook at host.docker.internal,
+# so ALLOWED_HOSTS must include host.docker.internal.
+docker compose up -d               # start in the background; `docker compose down` stops them
 
 # frontend (run in frontend/)
 npm install
