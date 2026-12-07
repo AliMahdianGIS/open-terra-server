@@ -39,7 +39,7 @@ from .georef import (
     read_crs_file,
 )
 from .obj import ObjPart, UpAxis, find_obj_parts, rewrite_obj, scan_bounds
-from .runner import ConversionError, OutputCallback, resolve_tool, run_tool
+from .runner import ConversionCancelled, ConversionError, OutputCallback, resolve_tool, run_tool
 
 IDENTITY = [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0]
 
@@ -89,62 +89,162 @@ def convert_obj(
     obj2tiles: Sequence[str] | None = None,
     on_output: OutputCallback | None = None,
     on_step: Callable[[str], None] | None = None,
+    on_progress: Callable[[float], None] | None = None,
     cancel: threading.Event | None = None,
 ) -> ConversionResult:
     """Convert an OBJ file or a folder of OBJ files to a 3D Tiles tileset in ``output_dir``.
 
     ``obj2tiles`` is the command to run (default: ``OBJ2TILES_PATH`` or ``Obj2Tiles`` on PATH).
+    ``on_progress`` gets a rough 0..1 estimate; ``cancel`` is checked at each step and while
+    Obj2Tiles runs.
     """
     options = options or ObjOptions()
-    step = on_step or (lambda _msg: None)
-    if options.lods < 1 or options.divisions < 0:
-        raise ConversionError("--lods must be at least 1 and --divisions at least 0.")
-    if output_dir.exists() and any(output_dir.iterdir()):
-        raise ConversionError(f"The output folder {output_dir} is not empty.")
+    _check_options(options)
+    _check_output_dir(output_dir)
     input_path = input_path.resolve()
     parts = find_obj_parts(input_path)
     command = list(obj2tiles) if obj2tiles else obj2tiles_command()
+    report = _Reporter(on_step, on_progress, cancel)
     warnings: list[str] = []
 
-    step(f"Reading {len(parts)} OBJ file(s)")
-    bounds = [scan_bounds(part.path, options.up_axis) for part in parts]
-    empty = [part.path.name for part, (_, _, n) in zip(parts, bounds, strict=True) if n == 0]
+    report.step(f"Reading {len(parts)} OBJ file(s)", 0.0)
+    scanned = _scan_parts(parts, options.up_axis, warnings)
+    crs = _resolve_crs(options.crs, input_path, [s.part for s in scanned])
+    source = SourceCRS.from_crs(crs, options.height_unit_factor)
+    frame = _build_frame(source, scanned, options, warnings)
+
+    tilesets = _tile_parts(
+        scanned, frame, output_dir, command, options, report, on_output, cancel, warnings
+    )
+
+    report.step("Placing the tileset", _TILING_END)
+    tileset_path = output_dir / "tileset.json"
+    if len(tilesets) == 1:
+        _place_single(tileset_path, frame)
+    else:
+        _write_root(tileset_path, frame, tilesets)
+
+    return ConversionResult(
+        tileset=tileset_path,
+        parts=len(scanned),
+        vertices=sum(s.vertices for s in scanned),
+        crs_name=source.crs.name,
+        epsg_code=source.crs.to_epsg(),
+        origin_lon_lat_height=frame.origin_lon_lat_height,
+        swap_xy=frame.swap_xy,
+        warnings=warnings,
+    )
+
+
+# Rough progress weights: reading takes the first 5 %, tiling the parts runs to 95 % (within
+# each part, rewriting takes 20 % and Obj2Tiles 80 %), and placing the tileset takes the rest.
+_TILING_START = 0.05
+_TILING_END = 0.95
+_REWRITE_SHARE = 0.2
+
+
+@dataclass
+class _ScannedPart:
+    part: ObjPart
+    lo: np.ndarray  # bounding box minimum, in source axes
+    hi: np.ndarray  # bounding box maximum, in source axes
+    vertices: int
+
+
+class _Reporter:
+    """Reports steps and progress, and stops the conversion when it is cancelled."""
+
+    def __init__(
+        self,
+        on_step: Callable[[str], None] | None,
+        on_progress: Callable[[float], None] | None,
+        cancel: threading.Event | None,
+    ) -> None:
+        self._on_step = on_step
+        self._on_progress = on_progress
+        self._cancel = cancel
+
+    def step(self, message: str, done: float) -> None:
+        if self._cancel is not None and self._cancel.is_set():
+            raise ConversionCancelled("The conversion was cancelled.")
+        if self._on_step:
+            self._on_step(message)
+        self.progress(done)
+
+    def progress(self, done: float) -> None:
+        if self._on_progress:
+            self._on_progress(done)
+
+
+def _check_options(options: ObjOptions) -> None:
+    if options.lods < 1 or options.divisions < 0:
+        raise ConversionError("--lods must be at least 1 and --divisions at least 0.")
+
+
+def _check_output_dir(output_dir: Path) -> None:
+    if output_dir.exists() and any(output_dir.iterdir()):
+        raise ConversionError(f"The output folder {output_dir} is not empty.")
+
+
+def _scan_parts(parts: list[ObjPart], up_axis: UpAxis, warnings: list[str]) -> list[_ScannedPart]:
+    """Bounds of each part. Parts without vertices are skipped with a warning."""
+    scanned = [_ScannedPart(part, *scan_bounds(part.path, up_axis)) for part in parts]
+    empty = [s.part.path.name for s in scanned if s.vertices == 0]
     if empty:
         warnings.append(f"Skipped OBJ files without vertices: {', '.join(empty)}")
-    used = [(p, b) for p, b in zip(parts, bounds, strict=True) if b[2] > 0]
+    used = [s for s in scanned if s.vertices > 0]
     if not used:
         raise ConversionError("The OBJ input has no vertices.")
-    lo = np.min([b[0] for _, b in used], axis=0)
-    hi = np.max([b[1] for _, b in used], axis=0)
-    vertices = sum(b[2] for _, b in used)
+    return used
 
-    source = SourceCRS.from_crs(
-        _resolve_crs(options.crs, input_path, [p for p, _ in used]),
-        options.height_unit_factor,
-    )
-    swap_xy, warning = choose_axis_order(source, options.axis_order, lo, hi)
-    if warning:
-        warnings.append(warning)
-    origin = (lo + hi) / 2
+
+def _build_frame(
+    source: SourceCRS, scanned: list[_ScannedPart], options: ObjOptions, warnings: list[str]
+) -> LocalFrame:
+    """The local east-north-up frame, centred on the bounding box of all parts."""
+    lo = np.min([s.lo for s in scanned], axis=0)
+    hi = np.max([s.hi for s in scanned], axis=0)
+    swap_xy, axis_warning = choose_axis_order(source, options.axis_order, lo, hi)
+    centre = (lo + hi) / 2
     frame = LocalFrame(
         source,
-        (float(origin[0]), float(origin[1]), float(origin[2])),
+        (float(centre[0]), float(centre[1]), float(centre[2])),
         swap_xy=swap_xy,
         height_offset=options.height_offset,
     )
-    warning = check_area_of_use(source, frame)
-    if warning:
-        warnings.append(warning)
+    area_warning = check_area_of_use(source, frame)
+    warnings.extend(w for w in (axis_warning, area_warning) if w)
+    return frame
 
+
+def _tile_parts(
+    scanned: list[_ScannedPart],
+    frame: LocalFrame,
+    output_dir: Path,
+    command: list[str],
+    options: ObjOptions,
+    report: _Reporter,
+    on_output: OutputCallback | None,
+    cancel: threading.Event | None,
+    warnings: list[str],
+) -> list[Path]:
+    """Rewrite each part into the local frame and tile it. Returns the parts' tileset paths.
+
+    A single part is tiled straight into ``output_dir``; several go into ``output_dir/parts``.
+    """
     output_dir.mkdir(parents=True, exist_ok=True)
     work = output_dir / ".work"
     work.mkdir()
+    share = (_TILING_END - _TILING_START) / len(scanned)
+    tilesets = []
     try:
-        single = len(used) == 1
-        tilesets: list[tuple[str, Path]] = []
-        for index, (part, _) in enumerate(used, start=1):
-            of = f"({index}/{len(used)})"
-            step(f"Rewriting {part.path.name} into the local frame {of}")
+        for index, s in enumerate(scanned):
+            part = s.part
+            of = f"({index + 1}/{len(scanned)})"
+            start = _TILING_START + share * index
+            tiling_start = start + share * _REWRITE_SHARE
+
+            report.step(f"Rewriting {part.path.name} into the local frame {of}", start)
             local_obj = work / f"{part.name}.obj"
             warnings += rewrite_obj(
                 part.path,
@@ -153,31 +253,18 @@ def convert_obj(
                 positions_to_local=frame.to_local,
                 normals_to_local=frame.normals_to_local,
             )
-            part_out = output_dir if single else output_dir / "parts" / part.name
-            step(f"Running Obj2Tiles on {part.path.name} {of}")
-            _run_obj2tiles(command, local_obj, part_out, options, on_output, cancel)
+
+            report.step(f"Running Obj2Tiles on {part.path.name} {of}", tiling_start)
+            part_out = output_dir if len(scanned) == 1 else output_dir / "parts" / part.name
+            tool_output = _stage_progress(
+                on_output, report.progress, tiling_start, share * (1 - _REWRITE_SHARE)
+            )
+            _run_obj2tiles(command, local_obj, part_out, options, tool_output, cancel)
             local_obj.unlink()
-            tilesets.append((part.name, part_out / "tileset.json"))
+            tilesets.append(part_out / "tileset.json")
     finally:
         shutil.rmtree(work, ignore_errors=True)
-
-    step("Placing the tileset")
-    tileset_path = output_dir / "tileset.json"
-    if single:
-        _place_single(tileset_path, frame)
-    else:
-        _write_root(tileset_path, frame, [(name, path) for name, path in tilesets])
-
-    return ConversionResult(
-        tileset=tileset_path,
-        parts=len(used),
-        vertices=vertices,
-        crs_name=source.crs.name,
-        epsg_code=source.crs.to_epsg(),
-        origin_lon_lat_height=frame.origin_lon_lat_height,
-        swap_xy=swap_xy,
-        warnings=warnings,
-    )
+    return tilesets
 
 
 def root_transform(frame: LocalFrame) -> list[float]:
@@ -218,12 +305,33 @@ def _resolve_crs(user_crs: str | CRS | None, input_path: Path, parts: list[ObjPa
     return first
 
 
+def _stage_progress(
+    on_output: OutputCallback | None,
+    progress: Callable[[float], None],
+    start: float,
+    span: float,
+) -> OutputCallback:
+    """Pass Obj2Tiles output on, and advance progress at each of its three stages
+    (decimation, splitting, tiling), which it announces with lines starting with "=>"."""
+    stages = 0
+
+    def handle(line: str) -> None:
+        nonlocal stages
+        if on_output:
+            on_output(line)
+        if line.lstrip().startswith("=>"):
+            stages += 1
+            progress(start + span * min(stages - 1, 2) / 3)
+
+    return handle
+
+
 def _run_obj2tiles(
     command: list[str],
     obj_path: Path,
     out_dir: Path,
     options: ObjOptions,
-    on_output: OutputCallback | None,
+    on_output: OutputCallback,
     cancel: threading.Event | None,
 ) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -284,9 +392,9 @@ def _raise_top_error(tileset: dict) -> None:
     )
 
 
-def _write_root(path: Path, frame: LocalFrame, parts: list[tuple[str, Path]]) -> None:
+def _write_root(path: Path, frame: LocalFrame, parts: list[Path]) -> None:
     children, corners, errors = [], [], []
-    for _name, part_path in parts:
+    for part_path in parts:
         part = _load(part_path)
         part["root"].pop("transform", None)  # inherits the root's transform
         _raise_top_error(part)

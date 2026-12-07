@@ -1,12 +1,12 @@
 import { X } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 
 import FileStep from "@/components/FileStep";
 import OptionsStep, { type LayerOptions } from "@/components/OptionsStep";
 import PublishStep from "@/components/PublishStep";
 import ReviewStep from "@/components/ReviewStep";
 import StepBar from "@/components/StepBar";
-import type { UploadPhase } from "@/components/UploadStatus";
+import UploadPanelFooter from "@/components/UploadPanelFooter";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -16,12 +16,19 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import useAddLayer, { type UploadProgress } from "@/hooks/useAddLayer";
+import type LayerUpload from "@/entities/LayerUpload";
+import useLayerUpload from "@/hooks/useLayerUpload";
 import useZipCheck from "@/hooks/useZipCheck";
-import { isCancel } from "@/services/api-client";
 
 const STEPS = ["File", "Review", "Options", "Publish"] as const;
 const PUBLISH = STEPS.length - 1;
+
+const DEFAULT_OPTIONS: LayerOptions = {
+  crs: "",
+  upAxis: "z",
+  axisOrder: "auto",
+  heightOffset: "0",
+};
 
 interface Props {
   onClose: () => void;
@@ -34,20 +41,13 @@ const UploadPanel = ({ onClose, onAddAnother }: Props) => {
   const [step, setStep] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
-  const [options, setOptions] = useState<LayerOptions>({
-    crs: "",
-    upAxis: "z",
-    axisOrder: "auto",
-    heightOffset: "0",
-  });
-  const [progress, setProgress] = useState<UploadProgress>({ fraction: 0 });
-  const [convertingSince, setConvertingSince] = useState<number | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const addLayer = useAddLayer();
+  const [options, setOptions] = useState<LayerOptions>(DEFAULT_OPTIONS);
+  const { phase, start, abort } = useLayerUpload();
   const zipCheck = useZipCheck(file);
+  const prjCrs = zipCheck.data?.prjCrs;
   const zipErrors = zipCheck.data?.errors ?? [];
   const zipWarnings =
-    zipCheck.data && !zipCheck.data.prjCrs && !options.crs.trim()
+    zipCheck.data && !prjCrs && !options.crs.trim()
       ? ["No .prj file in the zip: enter the coordinate system under Options."]
       : [];
   // Each step blocks only on what will certainly fail: a check still running or a read
@@ -58,54 +58,9 @@ const UploadPanel = ({ onClose, onAddAnother }: Props) => {
     zipWarnings.length === 0,
   ];
 
-  useEffect(() => () => abortRef.current?.abort(), []);
-
-  const phase: UploadPhase = addLayer.isPending
-    ? convertingSince === null
-      ? { kind: "uploading", ...progress }
-      : { kind: "converting", since: convertingSince }
-    : addLayer.isSuccess
-      ? { kind: "done", layer: addLayer.data }
-      : addLayer.isError
-        ? { kind: "error", message: addLayer.error.message }
-        : { kind: "idle" };
-
   const pickFile = (picked: File | null) => {
     setFile(picked);
     if (picked && !title) setTitle(picked.name.replace(/\.zip$/i, ""));
-  };
-
-  const upload = () => {
-    if (!file) return;
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setProgress({ fraction: 0 });
-    setConvertingSince(null);
-    addLayer.mutate(
-      {
-        upload: {
-          file,
-          title: title.trim(),
-          crs: options.crs.trim() || undefined,
-          up_axis: options.upAxis,
-          axis_order: options.axisOrder,
-          height_offset: Number(options.heightOffset) || 0,
-        },
-        onUploadProgress: (p) => {
-          setProgress(p);
-          if (p.fraction >= 1) setConvertingSince((since) => since ?? Date.now());
-        },
-        signal: controller.signal,
-      },
-      {
-        onError: (error) => {
-          if (isCancel(error)) addLayer.reset();
-        },
-        onSettled: () => {
-          abortRef.current = null;
-        },
-      },
-    );
   };
 
   // Enter in a field moves on, like the footer's main button.
@@ -113,8 +68,8 @@ const UploadPanel = ({ onClose, onAddAnother }: Props) => {
     event.preventDefault();
     if (step < PUBLISH) {
       if (canLeave[step]) setStep(step + 1);
-    } else if (phase.kind === "idle" || phase.kind === "error") {
-      upload();
+    } else if (file && (phase.kind === "idle" || phase.kind === "error")) {
+      start(toLayerUpload(file, title, options));
     }
   };
 
@@ -130,7 +85,7 @@ const UploadPanel = ({ onClose, onAddAnother }: Props) => {
               size="icon-sm"
               aria-label="Close"
               onClick={onClose}
-              disabled={addLayer.isPending}
+              disabled={phase.kind === "uploading"}
             >
               <X />
             </Button>
@@ -154,7 +109,7 @@ const UploadPanel = ({ onClose, onAddAnother }: Props) => {
             <OptionsStep
               options={options}
               onChange={(change) => setOptions((o) => ({ ...o, ...change }))}
-              prjCrs={zipCheck.data?.prjCrs}
+              prjCrs={prjCrs}
             />
           )}
           {step === PUBLISH && (
@@ -162,34 +117,22 @@ const UploadPanel = ({ onClose, onAddAnother }: Props) => {
               fileName={file?.name}
               title={title.trim()}
               crs={options.crs}
-              prjCrs={zipCheck.data?.prjCrs}
+              prjCrs={prjCrs}
               phase={phase}
             />
           )}
         </CardContent>
 
         <CardFooter className="justify-end gap-2 bg-transparent">
-          {/* Only the upload can be cancelled: the server finishes a conversion once started. */}
-          {phase.kind === "uploading" ? (
-            <Button type="button" variant="outline" onClick={() => abortRef.current?.abort()}>
-              Cancel
-            </Button>
-          ) : phase.kind === "converting" ? null : phase.kind === "done" ? (
-            <Button type="button" onClick={onAddAnother}>
-              Add another
-            </Button>
-          ) : (
-            <>
-              {step > 0 && (
-                <Button type="button" variant="ghost" onClick={() => setStep(step - 1)}>
-                  Back
-                </Button>
-              )}
-              <Button type="submit" disabled={step < PUBLISH && !canLeave[step]}>
-                {step < PUBLISH ? "Next" : "Upload and convert"}
-              </Button>
-            </>
-          )}
+          <UploadPanelFooter
+            phase={phase}
+            isFirst={step === 0}
+            isLast={step === PUBLISH}
+            canGoOn={canLeave[step] ?? true}
+            onBack={() => setStep(step - 1)}
+            onAbortUpload={abort}
+            onAddAnother={onAddAnother}
+          />
         </CardFooter>
       </form>
     </Card>
@@ -197,3 +140,12 @@ const UploadPanel = ({ onClose, onAddAnother }: Props) => {
 };
 
 export default UploadPanel;
+
+const toLayerUpload = (file: File, title: string, options: LayerOptions): LayerUpload => ({
+  file,
+  title: title.trim(),
+  crs: options.crs.trim() || undefined,
+  up_axis: options.upAxis,
+  axis_order: options.axisOrder,
+  height_offset: Number(options.heightOffset) || 0,
+});

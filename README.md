@@ -18,6 +18,7 @@ An open-source, self-hostable platform for uploading, converting, publishing and
 
 - [uv](https://docs.astral.sh/uv/), the Python package manager. Install it with `winget install astral-sh.uv` on Windows, or see the uv docs for other systems. uv installs Python 3.12 or newer itself if it is missing.
 - Node.js 18 or newer, with npm
+- [Redis](https://redis.io/), for the conversion job queue (Celery). On Ubuntu `sudo apt install redis-server`; on Windows run it in WSL or Docker (`docker run -p 6379:6379 redis`). Set `CELERY_BROKER_URL` if it isn't at `redis://127.0.0.1:6379/0`.
 
 ## Backend setup
 
@@ -26,6 +27,13 @@ cd backend
 uv sync                              # creates .venv and installs all packages, dev tools included
 uv run python manage.py migrate
 uv run python manage.py runserver
+```
+
+Uploaded layers are converted by a Celery worker. Run it in a second terminal:
+
+```sh
+cd backend
+uv run celery -A config worker -l info              # add --pool=solo on Windows
 ```
 
 `uv run` runs a command inside the project's `.venv`, so you don't need to activate it.
@@ -117,6 +125,23 @@ Other commands:
 
 - `npm run build` creates a type-checked production build in `frontend/dist/`.
 - `npm run preview` serves that build locally.
+
+## Running the app
+
+After setup, start these three processes each time you work on the app, each in its own terminal. Redis must be running too.
+
+```sh
+# 1. API (in backend/)
+uv run python manage.py runserver
+
+# 2. Conversion worker (in backend/); add --pool=solo on Windows
+uv run celery -A config worker -l info
+
+# 3. Frontend (in frontend/)
+npm run dev
+```
+
+Then open http://127.0.0.1:5173. If the worker isn't running, uploaded layers stay at "Waiting…" until it starts. Jobs wait in the Redis queue, so none are lost.
 
 ## Running the tests
 

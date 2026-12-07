@@ -37,6 +37,9 @@ class APIClient<T> {
 
   post = <TResponse = T>(data: unknown, config?: AxiosRequestConfig) =>
     axiosInstance.post<TResponse>(this.endpoint, data, config).then((res) => res.data);
+
+  delete = (id: string, config?: AxiosRequestConfig) =>
+    axiosInstance.delete(`${this.endpoint}${id}/`, config).then(() => undefined);
 }
 
 export default APIClient;

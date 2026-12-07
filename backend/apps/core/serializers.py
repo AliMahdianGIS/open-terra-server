@@ -6,7 +6,7 @@ from pyproj import CRS
 from pyproj.exceptions import CRSError
 from rest_framework import serializers
 
-from apps.core.models import Layer
+from apps.core.models import Job, Layer
 
 
 def crs_from_text(text: str) -> CRS:
@@ -34,13 +34,15 @@ class LayerSerializer(serializers.ModelSerializer):
         )
 
 
-class LayerCreatedSerializer(LayerSerializer):
-    """A newly published layer, with any warnings from its conversion."""
+class JobSerializer(serializers.ModelSerializer):
+    """A conversion job: where it is, and its layer once it has succeeded."""
 
-    warnings = serializers.ListField(child=serializers.CharField(), read_only=True)
+    warnings = serializers.ListField(child=serializers.CharField())
+    layer = LayerSerializer(allow_null=True)
 
-    class Meta(LayerSerializer.Meta):
-        fields = [*LayerSerializer.Meta.fields, "warnings"]
+    class Meta:
+        model = Job
+        fields = ["id", "title", "status", "step", "progress", "error", "warnings", "layer"]
 
 
 class LayerUploadSerializer(serializers.Serializer):

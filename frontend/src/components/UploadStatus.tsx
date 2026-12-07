@@ -4,21 +4,18 @@ import UploadError from "@/components/UploadError";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
-import type PublishedLayer from "@/entities/PublishedLayer";
+import type Job from "@/entities/Job";
 import type { UploadProgress } from "@/hooks/useAddLayer";
-import useNow from "@/hooks/useNow";
 
 export type UploadPhase =
   | { kind: "idle" }
   | ({ kind: "uploading" } & UploadProgress)
-  | { kind: "converting"; since: number }
-  | { kind: "done"; layer: PublishedLayer }
+  | { kind: "converting"; job: Job }
+  | { kind: "done"; job: Job }
   | { kind: "error"; message: string };
 
 /** Progress, result or error of a layer upload. */
 const UploadStatus = ({ phase }: { phase: UploadPhase }) => {
-  const now = useNow(phase.kind === "converting");
-
   switch (phase.kind) {
     case "uploading":
       return (
@@ -34,10 +31,19 @@ const UploadStatus = ({ phase }: { phase: UploadPhase }) => {
     case "converting":
       return (
         <div className="flex flex-col gap-2 text-sm">
-          <Progress value={null} />
-          <span className="tabular-nums">Converting to 3D Tiles… {formatElapsed(now - phase.since)}</span>
+          <Progress value={phase.job.progress * 100} />
+          <span className="tabular-nums">
+            {phase.job.status === "queued"
+              ? "Waiting for a worker…"
+              : `Converting… ${Math.round(phase.job.progress * 100)}%`}
+          </span>
+          {phase.job.step && (
+            <span className="truncate text-xs text-muted-foreground" title={phase.job.step}>
+              {phase.job.step}
+            </span>
+          )}
           <span className="text-xs text-muted-foreground">
-            Large datasets can take many minutes. Keep this page open.
+            You can close this panel: the layers list shows the progress.
           </span>
         </div>
       );
@@ -45,11 +51,11 @@ const UploadStatus = ({ phase }: { phase: UploadPhase }) => {
       return (
         <Alert>
           <CircleCheck className="text-chart-3" />
-          <AlertTitle>Added “{phase.layer.title}”.</AlertTitle>
-          {phase.layer.warnings.length > 0 && (
+          <AlertTitle>Added “{phase.job.title}”.</AlertTitle>
+          {phase.job.warnings.length > 0 && (
             <AlertDescription>
               <ul className="list-disc pl-4 text-amber-300">
-                {phase.layer.warnings.map((warning) => (
+                {phase.job.warnings.map((warning) => (
                   <li key={warning}>{warning}</li>
                 ))}
               </ul>

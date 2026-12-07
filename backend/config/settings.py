@@ -112,3 +112,10 @@ LAYERS_DIR = Path(env("LAYERS_DIR", default="") or BASE_DIR / "data" / "layers")
 # Limits for uploaded zips, checked on the unpacked contents (zip-bomb protection).
 UPLOAD_MAX_BYTES = env("UPLOAD_MAX_BYTES")
 UPLOAD_MAX_FILES = env("UPLOAD_MAX_FILES")
+
+# Background jobs: Celery with Redis as the broker. Job state lives in the Job model, so no
+# result backend is needed.
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://127.0.0.1:6379/0")
+# One conversion at a time per worker process: conversions are long and use a lot of memory.
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_ACKS_LATE = True

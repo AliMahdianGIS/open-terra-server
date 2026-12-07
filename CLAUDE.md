@@ -9,11 +9,11 @@ Open Terra Server is a self-hostable platform for publishing city-scale 3D layer
 - [project-scope.md](project-scope.md): what v1 includes and excludes.
 - [implementation-plan.md](implementation-plan.md): phases and tasks. Task IDs like `P1.7` are used in commits and issues.
 
-Current state: early Phase 1 (convert formats to 3D Tiles). There is a Django API with `/api/health/`, `/api/map-config/` and `/api/crs/?q=` (describes a typed CRS), a React + CesiumJS globe, and `apps.conversion` with a `convert` management command for OBJ → 3D Tiles (Obj2Tiles, path from `OBJ2TILES_PATH`). `POST /api/layers/` takes a zip of OBJ files, extracts it safely, converts it synchronously and adds a `Layer` (files under `LAYERS_DIR`); the map has an upload panel. Nothing else is built yet.
+Current state: early Phase 1 (convert formats to 3D Tiles). There is a Django API with `/api/health/`, `/api/map-config/` and `/api/crs/?q=` (describes a typed CRS), a React + CesiumJS globe, and `apps.conversion` with a `convert` management command for OBJ → 3D Tiles (Obj2Tiles, path from `OBJ2TILES_PATH`). `POST /api/layers/` takes a zip of OBJ files and returns `202` with a `Job`; a Celery worker (Redis broker) extracts it safely, converts it and adds a `Layer` (files under `LAYERS_DIR`). `/api/jobs/` reports progress and `DELETE /api/jobs/{id}/` cancels. The map has an upload panel, and the layers panel shows running jobs. Nothing else is built yet.
 
 ## Scope discipline
 
-- Build only what is asked. Don't add plan items that weren't requested, such as Docker, Celery, auth or PostGIS models.
+- Build only what is asked. Don't add plan items that weren't requested, such as Docker, auth or PostGIS models.
 - Follow the stack decisions in the plan's "Guiding decisions" table. Don't swap libraries without asking.
 
 ## Worldwide data, never one sample
@@ -39,6 +39,7 @@ The backend uses **uv only**. Don't add `requirements.txt` files or use bare `pi
 uv sync                            # install, dev tools included
 uv add <pkg> / uv add --dev <pkg>  # add a dependency; updates pyproject.toml and uv.lock
 uv run python manage.py runserver  # serves http://127.0.0.1:8000
+uv run celery -A config worker -l info  # converts uploads; needs Redis (--pool=solo on Windows)
 uv run pytest                      # tests
 uv run ruff check .                # lint
 uv run ruff format .               # format

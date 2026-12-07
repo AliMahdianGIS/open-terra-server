@@ -1,14 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import type Layer from "@/entities/Layer";
+import type Job from "@/entities/Job";
 import type LayerUpload from "@/entities/LayerUpload";
-import type PublishedLayer from "@/entities/PublishedLayer";
 import APIClient from "@/services/api-client";
 
-const apiClient = new APIClient<Layer>("/layers/");
+const apiClient = new APIClient<Job>("/layers/");
 
 export interface UploadProgress {
-  /** 0..1; it reaches 1 when the upload is sent and the server starts converting. */
+  /** 0..1; it reaches 1 when the upload is sent. */
   fraction: number;
   /** Bytes per second, once the browser can tell. */
   rate?: number;
@@ -23,15 +22,15 @@ interface AddLayerVariables {
 }
 
 /**
- * Uploads a zip of OBJ files and waits while the server converts it.
- * On success the new layer is added to the cached layer list, so the map shows it.
+ * Uploads a zip of OBJ files. The server answers with the queued conversion job, which is
+ * added to the cached job list so the layers panel shows it at once.
  */
 const useAddLayer = () => {
   const queryClient = useQueryClient();
 
-  return useMutation<PublishedLayer, Error, AddLayerVariables>({
+  return useMutation<Job, Error, AddLayerVariables>({
     mutationFn: ({ upload, onUploadProgress, signal }) =>
-      apiClient.post<PublishedLayer>(toFormData(upload), {
+      apiClient.post(toFormData(upload), {
         signal,
         onUploadProgress: (event) => {
           if (event.total)
@@ -42,11 +41,8 @@ const useAddLayer = () => {
             });
         },
       }),
-    onSuccess: (layer) => {
-      queryClient.setQueryData<Layer[]>(["layers"], (layers = []) => [
-        ...layers.filter((l) => l.name !== layer.name),
-        layer,
-      ]);
+    onSuccess: (job) => {
+      queryClient.setQueryData<Job[]>(["jobs"], (jobs = []) => [...jobs, job]);
     },
   });
 };

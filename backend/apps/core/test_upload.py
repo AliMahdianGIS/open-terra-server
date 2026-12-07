@@ -1,12 +1,12 @@
 """POST /api/layers/: upload a zip of OBJ files, convert it and add a layer.
 
-Uses the fake Obj2Tiles from the conversion tests, so it runs without .NET. The datasets are
-the synthetic boxes placed in many CRSs around the world.
+Uses the fake Obj2Tiles from the conversion tests, so it runs without .NET, and runs the
+Celery task in the request (see conftest.py). The datasets are the synthetic boxes placed in
+many CRSs around the world.
 """
 
 import io
 import json
-import sys
 import zipfile
 from pathlib import Path
 
@@ -16,15 +16,6 @@ from django.test import Client, override_settings
 
 from apps.conversion.tests.helpers import SITES, Site, write_box_obj, write_prj
 from apps.core.models import Layer
-
-FAKE = [sys.executable, str(Path(__file__).parents[1] / "conversion/tests/fake_obj2tiles.py")]
-
-
-@pytest.fixture(autouse=True)
-def layers_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr("apps.conversion.obj_to_3dtiles.obj2tiles_command", lambda: FAKE)
-    with override_settings(LAYERS_DIR=tmp_path / "layers"):
-        yield tmp_path / "layers"
 
 
 def dataset_zip(tmp_path: Path, site: Site, *, prj: bool = True, parts: int = 1,
@@ -46,8 +37,16 @@ def dataset_zip(tmp_path: Path, site: Site, *, prj: bool = True, parts: int = 1,
 
 
 def post(**fields) -> dict:
+    """Upload and follow the job to its end. A succeeded job reads as status 201 with the
+    layer, a failed one as 400 with the job's error, like a synchronous request would."""
     response = Client().post("/api/layers/", fields)
-    return {"status": response.status_code, **response.json()}
+    body = response.json()
+    if response.status_code != 202:
+        return {"status": response.status_code, **body}
+    job = Client().get(f"/api/jobs/{body['id']}/").json()
+    if job["status"] == "succeeded":
+        return {"status": 201, **job["layer"], "warnings": job["warnings"]}
+    return {"status": 400, "detail": job["error"], "job": job}
 
 
 def axis_order(site: Site) -> str:
@@ -166,11 +165,12 @@ def test_bad_zip_contents(layers_dir: Path, entries: dict[str, bytes], message: 
 
 
 @pytest.mark.django_db
-def test_missing_converter_is_503(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_missing_converter_fails_the_job(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.undo()
     with override_settings(OBJ2TILES_PATH=str(tmp_path / "no-such-obj2tiles")):
         body = post(file=dataset_zip(tmp_path, SITES[0]), title="X")
-    assert body["status"] == 503
+    assert body["status"] == 400
+    assert "OBJ2TILES_PATH" in body["detail"]
 
 
 @pytest.mark.django_db
@@ -194,4 +194,4 @@ def test_logged_in_upload_needs_and_accepts_the_csrf_header(tmp_path: Path) -> N
         headers={"X-CSRFToken": token, "Origin": "http://127.0.0.1:5173"},
         HTTP_HOST="127.0.0.1:8000",
     )
-    assert with_header.status_code == 201, with_header.content
+    assert with_header.status_code == 202, with_header.content

@@ -27,7 +27,7 @@ The system must work for city data from anywhere in the world. No code path, def
 | Reprojection | **pyproj** (native PROJ with its full EPSG database) | Needed for worldwide data: every EPSG CRS, ESRI and OGC WKT, and datum shifts. |
 | Frontend | **React + Vite + CesiumJS** | CesiumJS is required. |
 | Database | SQLite in Phase 1; **PostgreSQL + PostGIS** (GeoDjango) from Phase 2 | Phase 1 needs no data model. |
-| Job queue | Synchronous runs in Phase 1; **Celery** with **Redis** from Phase 2 | Phase 1 conversions run from a management command. |
+| Job queue | **Celery** with **Redis** (brought forward to P1.17) | Uploads become jobs; the `convert` command still runs synchronously. |
 | Uploads | **tusd** with HTTP hooks to Django; `tus-js-client` in the browser (Phase 3) | Handles uploads of tens of GB. |
 | Tile serving | Django dev view in Phase 1; Django checks permissions and **nginx serves the file** via `X-Accel-Redirect` from Phase 5 | Serving many small tile files through Python is slow. |
 | Repo layout | `backend/`, `frontend/`, `tools/geometry/`, `docker/` (Phase 2) | One Python code base for API and worker. |
@@ -73,7 +73,7 @@ These are not part of M1. Start with 1 and 3.
   - Turn the long single form into steps: File → Review → Options → Publish.
   - On success, fly the camera to the new layer and offer "Add another".
   - On error, show a short readable message with the converter output in a collapsible section and a "Copy details" button.
-- [ ] **P1.17 / P2.3 — 4. Background conversion jobs (the real fix, but it changes the architecture).** *Priority: Decision needed (Celery now or a stopgap).*
+- [x] **P1.17 / P2.3 — 4. Background conversion jobs (the real fix, but it changes the architecture).** *Priority: Decision needed (Celery now or a stopgap).*
   - POST returns 202 with a job id. Then GET /api/jobs/{id} reports the current step and percent (runner.py already streams the tool's output line by line, so progress can be read from it). DELETE cancels the job, which run_tool already supports.
   - The user can close the panel and watch progress in the layers panel ("Converting… 45%"). Progress survives a page reload, and cancelling actually works.
   - The plan puts this in P2.3 (Celery + Redis). A small in-process thread pool would work as a stopgap now, but that pulls Phase 2 work forward, so it's your call.

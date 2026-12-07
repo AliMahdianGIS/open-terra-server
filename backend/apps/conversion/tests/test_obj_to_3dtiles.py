@@ -275,3 +275,28 @@ def test_convert_command(tmp_path: Path, monkeypatch, capsys) -> None:
 def test_convert_command_reports_errors(tmp_path: Path) -> None:
     with pytest.raises(CommandError, match="does not exist"):
         call_command("convert", str(tmp_path / "missing.obj"), str(tmp_path / "out"))
+
+
+def test_progress_rises_to_the_end_and_cancel_stops(tmp_path: Path) -> None:
+    import threading
+
+    from apps.conversion.runner import ConversionCancelled
+
+    site = SITES[5]  # as in test_folder_of_objs_becomes_one_tileset
+    root = tmp_path / "in"
+    for i in range(3):
+        (root / f"part{i}").mkdir(parents=True)
+        write_box_obj(root / f"part{i}" / "mesh.obj", site.box_corners() + [i * 100.0, 0, 0])
+    write_prj(root / "dataset.prj", site.crs)
+
+    options = ObjOptions(axis_order=_axis_order(site))
+    seen: list[float] = []
+    convert_obj(root, tmp_path / "out", options, obj2tiles=FAKE, on_progress=seen.append)
+    assert seen == sorted(seen)
+    assert seen[0] == 0.0 and 0.9 < seen[-1] < 1.0
+    assert len(seen) > 3 * 2  # steps plus the converter's stage lines
+
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(ConversionCancelled):
+        convert_obj(root, tmp_path / "out2", options, obj2tiles=FAKE, cancel=cancel)

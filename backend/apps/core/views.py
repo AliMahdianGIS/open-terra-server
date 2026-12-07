@@ -1,5 +1,9 @@
+import shutil
+
 from django.conf import settings
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
+from kombu.exceptions import OperationalError
 from pyproj.exceptions import CRSError
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, parser_classes, permission_classes
@@ -9,15 +13,16 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.conversion.obj_to_3dtiles import ObjOptions
-from apps.conversion.runner import ConversionError, ToolNotFoundError
-from apps.core.models import Layer
-from apps.core.publish import publish_obj_zip
+from apps.conversion.runner import ConversionError
+from apps.core.models import Job, Layer
+from apps.core.publish import start_job
 from apps.core.serializers import (
-    LayerCreatedSerializer,
+    JobSerializer,
     LayerSerializer,
     LayerUploadSerializer,
     crs_from_text,
 )
+from apps.core.tasks import convert_layer
 
 ErrorSerializer = inline_serializer("Error", {"detail": serializers.CharField()})
 
@@ -84,15 +89,15 @@ def crs_info(request: Request) -> Response:
 @extend_schema(
     methods=["POST"],
     request={"multipart/form-data": LayerUploadSerializer},
-    responses={201: LayerCreatedSerializer, 400: ErrorSerializer, 503: ErrorSerializer},
-    description="Upload a zip of OBJ files, convert it to 3D Tiles and add it as a layer. "
-    "The request returns when the conversion has finished.",
+    responses={202: JobSerializer, 400: ErrorSerializer, 503: ErrorSerializer},
+    description="Upload a zip of OBJ files to convert to 3D Tiles and add as a layer. "
+    "Returns the conversion job; follow it at /api/jobs/{id}/.",
 )
 @api_view(["GET", "POST"])
 @permission_classes([AllowAny])
 @parser_classes([MultiPartParser])
 def layer_list(request: Request) -> Response:
-    """GET: all layers, each with the URL of its root tileset JSON. POST: publish a new layer."""
+    """GET: all layers, each with the URL of its root tileset JSON. POST: queue a new layer."""
     if request.method == "GET":
         return Response(LayerSerializer(Layer.objects.all(), many=True).data)
 
@@ -107,10 +112,49 @@ def layer_list(request: Request) -> Response:
         height_unit_factor=data.get("height_unit_factor"),
     )
     try:
-        published = publish_obj_zip(data["file"], data["title"], options, data.get("name"))
-    except ToolNotFoundError as exc:
-        return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        job = start_job(data["file"], data["title"], options, data.get("name"))
     except ConversionError as exc:
         return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-    body = {**LayerSerializer(published.layer).data, "warnings": published.warnings}
-    return Response(body, status=status.HTTP_201_CREATED)
+    try:
+        convert_layer.delay(str(job.pk))
+    except OperationalError:
+        shutil.rmtree(job.folder, ignore_errors=True)
+        job.delete()
+        detail = "The job queue (Redis) can't be reached, so the layer can't be converted."
+        return Response({"detail": detail}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    return Response(JobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
+
+
+@extend_schema(responses=JobSerializer(many=True))
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def job_list(request: Request) -> Response:
+    """Jobs still queued or running, and failed ones not yet dismissed. Succeeded jobs show up
+    as layers instead."""
+    jobs = Job.objects.filter(status__in=[*Job.ACTIVE, Job.Status.FAILED]).select_related("layer")
+    return Response(JobSerializer(jobs, many=True).data)
+
+
+@extend_schema(methods=["GET"], responses=JobSerializer)
+@extend_schema(
+    methods=["DELETE"],
+    responses={202: JobSerializer, 204: None},
+    description="Cancel a queued or running job (202; a running one stops shortly after), "
+    "or dismiss a finished one (204).",
+)
+@api_view(["GET", "DELETE"])
+@permission_classes([AllowAny])
+def job_detail(request: Request, job_id: str) -> Response:
+    job = get_object_or_404(Job.objects.select_related("layer"), pk=job_id)
+    if request.method == "GET":
+        return Response(JobSerializer(job).data)
+    # A queued job is cancelled here, unless a worker takes it at this moment.
+    if Job.objects.filter(pk=job.pk, status=Job.Status.QUEUED).update(status=Job.Status.CANCELLED):
+        shutil.rmtree(job.folder, ignore_errors=True)
+    elif job.status == Job.Status.RUNNING or job.status == Job.Status.QUEUED:
+        Job.objects.filter(pk=job.pk).update(cancel_requested=True)
+    else:
+        job.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    job.refresh_from_db()
+    return Response(JobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
