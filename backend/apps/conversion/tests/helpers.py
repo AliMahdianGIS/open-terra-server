@@ -8,6 +8,7 @@ axes.
 from __future__ import annotations
 
 import itertools
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -59,6 +60,13 @@ SITES = [
     Site("cape-town-lo19-west-south", 2048, 18.42, -33.92, 15.0, 200.0),
     Site("fiji-map-grid-antimeridian", 3460, 178.44, -18.14, 5.0, 200.0),
     Site("zurich-lv95", 2056, 8.54, 47.37, 410.0, 200.0),
+]
+
+# Stand-in for `otgeo normals <folder>`: leaves the glTF as it is and records the call.
+FAKE_OTGEO = [
+    sys.executable,
+    "-c",
+    "import sys, pathlib; pathlib.Path(sys.argv[2], 'otgeo.txt').write_text(sys.argv[1])",
 ]
 
 FACES = [(1, 2, 4, 3), (5, 7, 8, 6), (1, 5, 6, 2), (3, 4, 8, 7), (1, 3, 7, 5), (2, 6, 8, 4)]

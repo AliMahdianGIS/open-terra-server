@@ -95,12 +95,11 @@ Adding normals before Obj2Tiles therefore doesn't help; fixes must work around O
 - [ ] **P1.18 — 1. Shade in the viewer (frontend only).** *Priority: High.*
   - A Cesium `CustomShader` computes face normals on the GPU from screen-space derivatives of the position (`dFdx` / `dFdy`) and lights the faces, so walls and roofs are distinct. Works for any dataset; it doesn't bring back the colors.
   - Apply it only to tiles without normals, or let the backend flag such layers, so textured and lit data keeps its own look.
-- [ ] **P1.19 — 2. Add normals after conversion (backend).** *Priority: Medium.*
-  - Post-process the `.glb` files Obj2Tiles writes to compute normals (for example with glTF-Transform). This starts the geometry toolkit planned in P1.10 (`tools/geometry/`).
-  - Once done, the shader from P1.18 is only needed for layers converted before it.
-- [ ] **P1.20 — 3. Keep material colors through Obj2Tiles (backend, needs a test first).** *Priority: Medium.*
-  - While rewriting the OBJ, bake color-only materials into a small palette texture (one block of pixels per material) and give each face texture coordinates (`vt`) at its material's block. Obj2Tiles keeps textured materials, so the colors should survive.
-  - Risk: texture compression (`--texture-quality`) and LOD downscaling (`--lod-texture-scale`) can blur colors at block edges. Use blocks large enough to stay clean at every LOD, and check this before building it.
+- [x] **P1.19 — 2. Add normals after conversion (backend).** *Priority: Medium.*
+  - `otgeo normals <folder>` (`tools/geometry/`, glTF-Transform) adds flat normals to the `.glb` files Obj2Tiles writes, then welds identical vertices. The conversion runs it on each part. This starts the geometry toolkit planned in P1.10.
+  - The shader from P1.18 is now only needed for layers converted before it.
+- [x] **P1.20 — 3. Keep material colors through Obj2Tiles (backend).** *Priority: Medium.*
+  - Obj2Tiles keeps `Kd` as the glTF `baseColorFactor` of textured materials. So the OBJ rewrite gives each color-only material a renamed copy with a 1x1 white `map_Kd`, and its faces one added `vt`. White times `Kd` is exact at every LOD and texture quality, so no palette blocks can blur. Checked with the real Obj2Tiles on several sites.
 - [ ] **P1.21 — 4. Another converter for untextured OBJ (decision needed).** *Priority: Fallback if 3 fails.*
   - obj2gltf + `3d-tiles-tools` keeps `Kd` colors and normals; P1.2 already names it as the alternative to Obj2Tiles.
   - Swapping or adding a converter is a stack decision; record it in the P1.2 ADR.

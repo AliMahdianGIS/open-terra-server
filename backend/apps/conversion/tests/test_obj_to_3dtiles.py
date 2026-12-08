@@ -9,10 +9,12 @@ import pytest
 from django.core.management import CommandError, call_command
 from pyproj import CRS
 
+from apps.conversion.obj import rewrite_obj
 from apps.conversion.obj_to_3dtiles import ObjOptions, convert_obj
 from apps.conversion.runner import ConversionError, ToolFailedError, ToolNotFoundError
 
 from .helpers import (
+    FAKE_OTGEO,
     SITES,
     Site,
     apply_transform,
@@ -24,6 +26,11 @@ from .helpers import (
 )
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_obj2tiles.py"))]
+
+
+@pytest.fixture(autouse=True)
+def fake_otgeo(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("apps.conversion.obj_to_3dtiles.otgeo_command", lambda: FAKE_OTGEO)
 
 
 def _dataset(root: Path, site: Site, *, up_axis: str = "z", prj: bool = True) -> Path:
@@ -111,6 +118,46 @@ def test_non_finite_texture_coordinates_become_zero(tmp_path: Path) -> None:
     assert any("4 texture coordinate line(s)" in w for w in result.warnings)
 
 
+def test_color_only_materials_get_a_white_texture(tmp_path: Path) -> None:
+    src = tmp_path / "in"
+    src.mkdir()
+    (src / "m.mtl").write_text(
+        "newmtl brick\nKd 0.8 0.4 0.3\nmap_Kd brick.png\n"
+        "newmtl red roof\nKd 0.9 0.1 0.1\nd 0.5\n"
+        "newmtl plain\nNs 10\n",
+        encoding="utf-8",
+    )
+    lines = [
+        "mtllib m.mtl", "v 0 0 0", "v 1 0 0", "v 0 1 0", "vn 0 0 1", "vt 0 0", "vt 1 1",
+        "usemtl brick", "f 1/1 2/2 3/1",  # before the added vt: unchanged
+        "usemtl red roof", "f 1 2 3", "f 1//1 2//1 3//1", "f 1/2 2/2 3/2",
+        "usemtl brick", "vt 0.5 0", "f 1/3 2/-1 3/2",  # source vt 3 is output vt 4
+        "usemtl plain", "f 1 2 3",
+    ]  # fmt: skip
+    (src / "a.obj").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    out = tmp_path / "work" / "a.obj"
+    out.parent.mkdir()
+    rewrite_obj(src / "a.obj", out, up_axis="z", positions_to_local=lambda p: p,
+                normals_to_local=lambda n: n)  # fmt: skip
+
+    received = out.read_text(encoding="utf-8").splitlines()
+    colors_mtl = out.with_suffix(".colors.mtl")
+    assert received[:2] == [f"mtllib {(src / 'm.mtl').resolve()}", f"mtllib {colors_mtl}"]
+    assert [line for line in received if line[:2] in ("vt", "f ", "us")] == [
+        "vt 0 0", "vt 1 1",
+        "usemtl brick", "f 1/1 2/2 3/1",
+        "usemtl otc-color-red roof", "vt 0.5 0.5", "f 1/3 2/3 3/3", "f 1/3/1 2/3/1 3/3/1",
+        "f 1/3 2/3 3/3",
+        "usemtl brick", "vt 0.5 0", "f 1/4 2/4 3/2",
+        "usemtl plain", "f 1 2 3",
+    ]  # fmt: skip
+    white = out.with_name("white.png")
+    assert colors_mtl.read_text(encoding="utf-8") == (
+        f"newmtl otc-color-red roof\nKd 0.9 0.1 0.1\nd 0.5\nmap_Kd {white}\n"
+    )
+    assert white.read_bytes().startswith(b"\x89PNG")
+
+
 def test_obj2tiles_gets_local_mode_and_options(tmp_path: Path) -> None:
     obj = _dataset(tmp_path / "in", SITES[0])
     options = ObjOptions(lods=4, divisions=3, obj2tiles_args=["--unlit"])
@@ -119,6 +166,15 @@ def test_obj2tiles_gets_local_mode_and_options(tmp_path: Path) -> None:
     assert "--local" in args and "--no-zsplit" in args and "--unlit" in args
     assert args[args.index("--lods") + 1] == "4"
     assert args[args.index("--divisions") + 1] == "3"
+    assert (tmp_path / "out" / "otgeo.txt").read_text() == "normals"
+
+
+def test_missing_otgeo_is_a_clear_error(tmp_path: Path, settings, monkeypatch) -> None:
+    monkeypatch.undo()  # the real otgeo_command
+    settings.OTGEO_CLI = tmp_path / "no-such-cli.ts"
+    obj = _dataset(tmp_path / "in", SITES[0])
+    with pytest.raises(ToolNotFoundError, match="OTGEO_CLI"):
+        convert_obj(obj, tmp_path / "out", obj2tiles=FAKE)
 
 
 def test_folder_of_objs_becomes_one_tileset(tmp_path: Path) -> None:

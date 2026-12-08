@@ -105,6 +105,10 @@ CESIUM_ION_TOKEN = env("CESIUM_ION_TOKEN")
 
 # Converter tools. Empty means "find it on PATH".
 OBJ2TILES_PATH = env("OBJ2TILES_PATH")
+# The geometry toolkit's CLI (tools/geometry), run with node from PATH.
+OTGEO_CLI = Path(
+    env("OTGEO_CLI", default="") or BASE_DIR.parent / "tools" / "geometry" / "src" / "cli.ts"
+)
 
 # Published layers: each gets <LAYERS_DIR>/<name>/source (the extracted upload) and /tiles.
 LAYERS_DIR = Path(env("LAYERS_DIR", default="") or BASE_DIR / "data" / "layers")

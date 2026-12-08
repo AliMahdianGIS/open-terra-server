@@ -27,10 +27,11 @@ The system must work for city data from anywhere. Never hard-code a CRS, units, 
 |---|---|
 | `backend/` | Django + DRF API. `config/` holds settings and URLs; all apps live in `apps/` (e.g. `apps/core/`, `apps/conversion/`), registered as `apps.<name>` |
 | `frontend/` | React + Vite + TypeScript app with CesiumJS |
+| `tools/geometry/` | Node.js glTF toolkit (TypeScript, glTF-Transform), CLI `otgeo`. Node runs `src/cli.ts` directly (type stripping, Node 22.18+); the conversion calls `otgeo normals` after Obj2Tiles |
 | `docker-compose.yaml` | Dev-only Redis and tusd. The full stack (P2.4) is not built yet |
 | `docs/` | Project docs, such as the reference test corpus ([test-corpus.md](docs/test-corpus.md)) |
 
-Planned folders that don't exist yet: `tools/geometry/` (Node.js glTF toolkit) and `docker/`.
+Planned folder that doesn't exist yet: `docker/`.
 
 ## Commands
 
@@ -50,6 +51,11 @@ uv run ruff format .               # format
 # tusd mounts backend/data/uploads (= TUS_UPLOAD_DIR) and calls Django's hook at host.docker.internal,
 # so ALLOWED_HOSTS must include host.docker.internal.
 docker compose up -d               # start in the background; `docker compose down` stops them
+
+# geometry toolkit (run in tools/geometry/); conversions need it installed and node on PATH
+npm install
+npm run check                      # type check
+node src/cli.ts normals <folder>   # add normals to every .glb below a folder
 
 # frontend (run in frontend/)
 npm install
@@ -81,4 +87,4 @@ Before reporting backend work as done, run `uv run pytest` and `uv run ruff chec
 - Work on feature branches (for example `feat/<task-id>-<topic>`). `main` is the PR target.
 - Commit only when asked.
 - Never commit `.env` files, `backend/db.sqlite3`, `.venv/` or `node_modules/`.
-- Commit `backend/uv.lock` and `frontend/package-lock.json`.
+- Commit `backend/uv.lock`, `frontend/package-lock.json` and `tools/geometry/package-lock.json`.

@@ -8,6 +8,8 @@ Steps:
 3. Rewrite each OBJ with every vertex reprojected into that frame (metres).
 4. Run Obj2Tiles in local mode on each OBJ: it decimates into LODs, splits into spatial tiles
    and writes a tileset with geometric errors.
+   Then add normals to its glTF files (``otgeo normals``): Obj2Tiles writes none, so clients
+   could not light the faces.
 5. Put the frame's exact ENU -> ECEF matrix (after the glTF Y-up fix) on the root. With
    several OBJ files, a root tileset references each part's tileset.
 6. Raise the top-level geometric error to the size of the dataset. Obj2Tiles copies the root
@@ -39,7 +41,14 @@ from .georef import (
     read_crs_file,
 )
 from .obj import ObjPart, UpAxis, find_obj_parts, rewrite_obj, scan_bounds
-from .runner import ConversionCancelled, ConversionError, OutputCallback, resolve_tool, run_tool
+from .runner import (
+    ConversionCancelled,
+    ConversionError,
+    OutputCallback,
+    ToolNotFoundError,
+    resolve_tool,
+    run_tool,
+)
 
 IDENTITY = [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0]
 
@@ -87,6 +96,7 @@ def convert_obj(
     options: ObjOptions | None = None,
     *,
     obj2tiles: Sequence[str] | None = None,
+    otgeo: Sequence[str] | None = None,
     on_output: OutputCallback | None = None,
     on_step: Callable[[str], None] | None = None,
     on_progress: Callable[[float], None] | None = None,
@@ -94,7 +104,8 @@ def convert_obj(
 ) -> ConversionResult:
     """Convert an OBJ file or a folder of OBJ files to a 3D Tiles tileset in ``output_dir``.
 
-    ``obj2tiles`` is the command to run (default: ``OBJ2TILES_PATH`` or ``Obj2Tiles`` on PATH).
+    ``obj2tiles`` is the command to run (default: ``OBJ2TILES_PATH`` or ``Obj2Tiles`` on PATH),
+    and ``otgeo`` the geometry toolkit (default: ``otgeo_command()``).
     ``on_progress`` gets a rough 0..1 estimate; ``cancel`` is checked at each step and while
     Obj2Tiles runs.
     """
@@ -104,6 +115,7 @@ def convert_obj(
     input_path = input_path.resolve()
     parts = find_obj_parts(input_path)
     command = list(obj2tiles) if obj2tiles else obj2tiles_command()
+    geo = list(otgeo) if otgeo else otgeo_command()
     report = _Reporter(on_step, on_progress, cancel)
     warnings: list[str] = []
 
@@ -114,7 +126,7 @@ def convert_obj(
     frame = _build_frame(source, scanned, options, warnings)
 
     tilesets = _tile_parts(
-        scanned, frame, output_dir, command, options, report, on_output, cancel, warnings
+        scanned, frame, output_dir, command, geo, options, report, on_output, cancel, warnings
     )
 
     report.step("Placing the tileset", _TILING_END)
@@ -222,6 +234,7 @@ def _tile_parts(
     frame: LocalFrame,
     output_dir: Path,
     command: list[str],
+    otgeo: list[str],
     options: ObjOptions,
     report: _Reporter,
     on_output: OutputCallback | None,
@@ -261,6 +274,9 @@ def _tile_parts(
             )
             _run_obj2tiles(command, local_obj, part_out, options, tool_output, cancel)
             local_obj.unlink()
+            report.step(f"Adding normals to {part.path.name} {of}", start + share)
+            run_tool([*otgeo, "normals", str(part_out)], tool_name="otgeo", on_output=on_output,
+                     cancel=cancel)  # fmt: skip
             tilesets.append(part_out / "tileset.json")
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -276,6 +292,13 @@ def root_transform(frame: LocalFrame) -> list[float]:
 def obj2tiles_command() -> list[str]:
     """The Obj2Tiles executable from ``OBJ2TILES_PATH``, or ``Obj2Tiles`` on PATH."""
     return [resolve_tool(settings.OBJ2TILES_PATH, ["Obj2Tiles", "obj2tiles"], "OBJ2TILES_PATH")]
+
+
+def otgeo_command() -> list[str]:
+    """``node <OTGEO_CLI>``, with node from PATH."""
+    if not Path(settings.OTGEO_CLI).is_file():
+        raise ToolNotFoundError(f"OTGEO_CLI={settings.OTGEO_CLI} does not exist.")
+    return [resolve_tool("", ["node"], "PATH"), str(settings.OTGEO_CLI)]
 
 
 def _resolve_crs(user_crs: str | CRS | None, input_path: Path, parts: list[ObjPart]) -> CRS:
