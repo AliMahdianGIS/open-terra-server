@@ -5,8 +5,14 @@
 {% endcomment %}
 {% block dark-mode-vars %}{% endblock %}
 {% block extrastyle %}{{ block.super }}
+{% load static %}
+{# Poppins, as in the app: copied from @fontsource/poppins (woff2 only). #}
+<link rel="stylesheet" href="{% static 'fonts/poppins/400.css' %}">
+<link rel="stylesheet" href="{% static 'fonts/poppins/500.css' %}">
+<link rel="stylesheet" href="{% static 'fonts/poppins/600.css' %}">
 <style>
   :root {
+    --font-family-primary: "Poppins", ui-sans-serif, system-ui, sans-serif;
     --primary: #0a72d1;
     --secondary: #0b4fa8;
     --accent: #12a8d8;
