@@ -44,7 +44,7 @@ const ZipSummary = ({ check, readError, errors, warnings: formWarnings }: Props)
               <li key={e}>{e}</li>
             ))}
             {warnings.map((w) => (
-              <li key={w} className="text-amber-300">
+              <li key={w} className="text-amber-700">
                 {w}
               </li>
             ))}

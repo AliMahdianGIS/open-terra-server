@@ -69,7 +69,7 @@ const UploadStatus = ({ phase }: { phase: UploadPhase }) => {
           <AlertTitle>Added “{phase.job.title}”.</AlertTitle>
           {phase.job.warnings.length > 0 && (
             <AlertDescription>
-              <ul className="list-disc pl-4 text-amber-300">
+              <ul className="list-disc pl-4 text-amber-700">
                 {phase.job.warnings.map((warning) => (
                   <li key={warning}>{warning}</li>
                 ))}
