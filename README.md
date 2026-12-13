@@ -155,6 +155,10 @@ Steps 2 to 4 keep running, so each needs its own terminal. Open http://127.0.0.1
 
 If the worker isn't running, uploaded layers stay at "Waiting…" until it starts. Jobs wait in the Redis queue, so none are lost. If tusd isn't running, uploads fail with "Could not reach the upload server."
 
+If `POST /files/` returns 500, tusd couldn't reach Django's hook: `docker compose logs tusd` shows `connection refused`. On Linux, start Django with `runserver 0.0.0.0:8000`, since plain `runserver` only listens on `127.0.0.1`, which the container can't reach. If the hook gets a 400 instead, add `host.docker.internal` to `ALLOWED_HOSTS`.
+
+If the worker logs `Cannot connect to redis://... Connection reset by peer` while Redis is up (`docker compose exec redis redis-cli ping` answers `PONG`), a VPN or proxy probably routes part of Docker's subnet. Check with `ip route`: a VPN route that covers the containers' addresses (for example `172.18.0.0/30 dev singbox_tun`) wins over the Docker bridge. Recreate the network with `docker compose down && docker compose up -d` so Docker picks a free subnet, or exclude `172.16.0.0/12` from the VPN's routes.
+
 On Linux, tusd runs as user ID 1000 so Django can move the uploaded files. If your ID is different, start it with `UID=$(id -u) GID=$(id -g) docker compose up -d`.
 
 ### How uploads flow
