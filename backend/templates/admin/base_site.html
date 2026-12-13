@@ -1,0 +1,67 @@
+{% extends "admin/base_site.html" %}
+{% comment %}
+  Admin in the app's colours (theme tokens in frontend/src/index.css). Light only, like the app,
+  so the dark-mode stylesheet and theme switch are dropped.
+{% endcomment %}
+{% block dark-mode-vars %}{% endblock %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  :root {
+    --primary: #0a72d1;
+    --secondary: #0b4fa8;
+    --accent: #12a8d8;
+    --primary-fg: #ffffff;
+
+    --body-fg: #0f1b2d;
+    --body-bg: #fbfcfc;
+    --body-quiet-color: #586a80;
+    --body-medium-color: #33445a;
+    --body-loud-color: #0f1b2d;
+
+    --header-color: #def3fb;
+    --header-branding-color: #ffffff;
+    --header-bg: #0a72d1;
+    --header-link-color: #ffffff;
+
+    --breadcrumbs-fg: #586a80;
+    --breadcrumbs-link-fg: #0a72d1;
+    --breadcrumbs-bg: #def3fb;
+
+    --link-fg: #0a72d1;
+    --link-hover-color: #0b4fa8;
+    --link-selected-fg: #0b4fa8;
+
+    --hairline-color: #e8eef1;
+    --border-color: #d3dde3;
+
+    --error-fg: #c4412a;
+
+    --darkened-bg: #f2f5f6;
+    --selected-bg: #e3eaee;
+    --selected-row: #def3fb;
+
+    --button-fg: #ffffff;
+    --button-bg: #0a72d1;
+    --button-hover-bg: #0b4fa8;
+    --default-button-bg: #0b4fa8;
+    --default-button-hover-bg: #0a72d1;
+    --close-button-bg: #586a80;
+    --close-button-hover-bg: #46586d;
+    --delete-button-bg: #c4412a;
+    --delete-button-hover-bg: #a33420;
+  }
+  /* Gradient here, not in --header-bg: forms.css also uses that variable as a border colour. */
+  #header {
+    background: linear-gradient(90deg, #0a72d1, #0e8ccf);
+  }
+  /* Light only: theme.js isn't loaded, so the switch would do nothing. */
+  .theme-toggle {
+    display: none;
+  }
+  /* base.css colours the title with --accent, which is blue like the header. */
+  #site-name a:link,
+  #site-name a:visited {
+    color: var(--header-branding-color);
+  }
+</style>
+{% endblock %}
