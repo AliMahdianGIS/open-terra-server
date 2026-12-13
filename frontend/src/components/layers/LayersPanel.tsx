@@ -12,7 +12,7 @@ import useMapStore from "@/store";
 
 /**
  * The map's legend: every layer, with a checkbox to show or hide it and a button to
- * zoom to it, revealed on hover or focus. Layers still converting, or that failed, are listed first.
+ * zoom to it. Layers still converting, or that failed, are listed first.
  */
 const LayersPanel = () => {
   const { data: layers, error, isPending } = useLayers();
@@ -111,7 +111,7 @@ const LayersPanel = () => {
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    className="mr-1 text-muted-foreground group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 disabled:group-hover:opacity-50 md:opacity-0"
+                    className="mr-1 text-muted-foreground hover:text-foreground"
                     aria-label={`Zoom to ${layer.title}`}
                     title="Zoom to layer"
                     disabled={!tilesets.has(layer.name)}
