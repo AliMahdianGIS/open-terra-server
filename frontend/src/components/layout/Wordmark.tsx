@@ -20,7 +20,7 @@ const Wordmark = ({ className }: { className?: string }) => (
       <path d="M16 10.2 21 7.3 16 4.4 11 7.3Z" fill="#5fd4f0" />
     </svg>
     <span className="text-[1.05rem] leading-none font-semibold tracking-[-0.01em]">
-      Open Terra
+      Open Terra Server
     </span>
   </div>
 );
