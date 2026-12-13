@@ -1,10 +1,11 @@
 import { cn } from "cn";
-import { LocateFixed } from "lucide-react";
+import { Scan } from "lucide-react";
 
 import JobItem from "@/components/layers/JobItem";
 import TileGlyph from "@/components/layers/TileGlyph";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Skeleton } from "@/components/ui/skeleton";
 import useJobs from "@/hooks/jobs/useJobs";
 import useLayers from "@/hooks/layers/useLayers";
 import { flyToTilesets } from "@/services/tilesets";
@@ -42,11 +43,6 @@ const LayersPanel = () => {
         >
           Layers
         </h2>
-        {layers && layers.length > 0 && (
-          <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground tabular-nums">
-            {layers.length}
-          </span>
-        )}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
@@ -58,9 +54,17 @@ const LayersPanel = () => {
           </ul>
         )}
         {isPending ? (
-          <p className="px-3 py-2 text-sm text-muted-foreground">
-            Loading layers…
-          </p>
+          <div role="status" aria-label="Loading layers">
+            {[60, 45, 70].map((width) => (
+              <div key={width} className="flex items-center gap-3 py-2.5 pr-2 pl-3">
+                <Skeleton className="size-4.5 rounded-[5px]" />
+                <span className="flex flex-1 flex-col gap-1.5">
+                  <Skeleton className="h-3.5" style={{ width: `${width}%` }} />
+                  <Skeleton className="h-2.5 w-16" />
+                </span>
+              </div>
+            ))}
+          </div>
         ) : error ? (
           <p className="px-3 py-2 text-sm text-destructive">
             Could not load the layers. Check that the server is running, then
@@ -117,7 +121,7 @@ const LayersPanel = () => {
                     disabled={!tilesets.has(layer.name)}
                     onClick={() => zoomTo(layer.name)}
                   >
-                    <LocateFixed />
+                    <Scan />
                   </Button>
                 </li>
               );
