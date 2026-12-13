@@ -1,5 +1,6 @@
-import { CircleAlert, X } from "lucide-react";
+import { X } from "lucide-react";
 
+import TileGlyph from "@/components/layers/TileGlyph";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { type default as Job, isActive } from "@/entities/jobs/Job";
@@ -12,17 +13,18 @@ const JobItem = ({ job }: { job: Job }) => {
   const percent = Math.round(job.progress * 100);
 
   return (
-    <li className="flex items-start gap-1 rounded-md py-2 pl-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span
-          className="truncate text-sm text-muted-foreground"
-          title={job.title}
-        >
+    <li className="flex items-start gap-3 rounded-lg py-2.5 pl-3">
+      <TileGlyph state={active ? "building" : "failed"} className="mt-px" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="truncate text-sm" title={job.title}>
           {job.title}
         </span>
         {active ? (
           <>
-            <Progress value={job.progress * 100} className="h-1" />
+            <Progress
+              value={job.progress * 100}
+              className="h-1 *:data-[slot=progress-indicator]:bg-linear-to-r *:data-[slot=progress-indicator]:from-primary *:data-[slot=progress-indicator]:to-ring"
+            />
             <span
               className="truncate text-xs text-muted-foreground tabular-nums"
               title={job.step}
@@ -31,12 +33,8 @@ const JobItem = ({ job }: { job: Job }) => {
             </span>
           </>
         ) : (
-          <span
-            className="flex items-start gap-1 text-xs text-destructive"
-            title={job.error}
-          >
-            <CircleAlert className="mt-px size-3.5 shrink-0" />
-            <span className="line-clamp-2">{job.error.split("\n")[0]}</span>
+          <span className="line-clamp-2 text-xs text-destructive" title={job.error}>
+            {job.error.split("\n")[0]}
           </span>
         )}
       </div>
