@@ -21,7 +21,7 @@ const Wordmark = ({ className }: { className?: string }) => (
       <path d="M16 24 19.4 22.04 19.4 3.54 16 5.5Z" fill="#A3752A" />
       <path d="M16 5.5 19.4 3.54 16 1.57 12.6 3.54Z" fill="#F4D486" />
     </svg>
-    <span className="text-[1.05rem] leading-none font-semibold tracking-[-0.01em] font-stretch-125%">
+    <span className="text-[1.05rem] leading-none font-semibold tracking-[-0.01em]">
       Open Terra
     </span>
   </div>

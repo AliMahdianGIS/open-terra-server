@@ -53,7 +53,7 @@ const BaseMapPicker = () => {
         sideOffset={8}
         className="w-auto bg-popover/95 p-3 ring-0 shadow-2xl shadow-black/40 backdrop-blur-md"
       >
-        <h2 className="text-sm font-semibold font-stretch-112%">Base map</h2>
+        <h2 className="text-sm font-semibold">Base map</h2>
         <div className="grid grid-cols-3 gap-2 sm:grid-flow-col sm:grid-cols-none">
           {maps.map(([id, map]) => (
             <button

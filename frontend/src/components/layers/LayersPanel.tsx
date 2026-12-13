@@ -36,7 +36,7 @@ const LayersPanel = () => {
       <div className="flex items-baseline justify-between px-5 pt-5 pb-2">
         <h2
           id="layers-heading"
-          className="text-sm font-semibold font-stretch-112%"
+          className="text-sm font-semibold"
         >
           Layers
         </h2>

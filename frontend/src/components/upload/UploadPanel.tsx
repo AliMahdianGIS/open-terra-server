@@ -76,7 +76,7 @@ const UploadPanel = ({ onClose, onAddAnother }: Props) => {
     <Card className="max-h-full min-h-0 overflow-y-auto bg-popover/95 shadow-2xl shadow-black/40 ring-border backdrop-blur-md duration-200 animate-in fade-in-0 slide-in-from-left-2 motion-reduce:animate-none">
       <form onSubmit={submit} className="contents">
         <CardHeader>
-          <CardTitle className="font-semibold font-stretch-112%">Add layer</CardTitle>
+          <CardTitle className="font-semibold">Add layer</CardTitle>
           <CardAction>
             <Button
               type="button"

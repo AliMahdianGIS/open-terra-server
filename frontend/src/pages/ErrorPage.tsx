@@ -11,7 +11,7 @@ const ErrorPage = () => {
     <main className="flex h-full flex-col items-start justify-center gap-6 px-8 sm:px-16">
       <Wordmark />
       <div className="flex max-w-md flex-col gap-2">
-        <h1 className="text-2xl font-semibold font-stretch-112%">
+        <h1 className="text-2xl font-semibold">
           {notFound ? "This page does not exist" : "Something went wrong"}
         </h1>
         <p className="text-pretty text-muted-foreground">
