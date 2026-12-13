@@ -160,14 +160,22 @@ body,
 }
 
 /* Cesium's credits in the app's type and colours. */
+.map .cesium-viewer-bottom,
+.map .cesium-viewer-bottom *,
+.map .cesium-widget-credits,
+.map .cesium-widget-credits * {
+  font-family: var(--font-sans) !important;
+}
+
+.map .cesium-viewer-bottom,
 .map .cesium-widget-credits {
-  font-family: var(--font-sans);
+  text-shadow: none;
   font-size: 11px;
-  color: var(--muted-foreground);
+  color: #fff;
 }
 
 .map .cesium-widget-credits a {
-  color: var(--foreground);
+  color: #fff;
 }
 
 /* Tailwind's preflight makes every img/svg a block. Cesium's credits and widgets expect
