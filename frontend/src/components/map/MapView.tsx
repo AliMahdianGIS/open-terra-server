@@ -59,7 +59,14 @@ const MapView = () => {
       viewer = new Viewer(containerRef.current, {
         ...common,
         baseLayer: new ImageryLayer(
-          new OpenStreetMapImageryProvider({ url: "https://tile.openstreetmap.org/" }),
+          new OpenStreetMapImageryProvider({
+            url: "https://tile.openstreetmap.org/",
+            // Cesium's default credit is outdated (MapQuest, CC-BY-SA); OSM asks for this one.
+            credit: new Credit(
+              '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
+              true,
+            ),
+          }),
         ),
         terrainProvider: new EllipsoidTerrainProvider(),
       });

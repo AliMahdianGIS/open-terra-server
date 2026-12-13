@@ -25,6 +25,9 @@ export default defineConfig({
         { src: `${cesiumSource}/Workers`, dest: cesiumBaseUrl },
         { src: `${cesiumSource}/Assets`, dest: cesiumBaseUrl },
         { src: `${cesiumSource}/Widgets`, dest: cesiumBaseUrl },
+        // Apache-2.0: ship CesiumJS's license (and its third-party list) with the build.
+        { src: "node_modules/cesium/LICENSE.md", dest: cesiumBaseUrl },
+        { src: "node_modules/cesium/ThirdParty.json", dest: cesiumBaseUrl },
       ],
     }),
   ],
