@@ -1,15 +1,14 @@
 import {
   Credit,
   EllipsoidTerrainProvider,
-  ImageryLayer,
   Ion,
-  OpenStreetMapImageryProvider,
   Terrain,
   Viewer,
 } from "cesium";
 import { useEffect, useRef } from "react";
 
 import useMapConfig from "@/hooks/map/useMapConfig";
+import { BASE_MAPS } from "@/services/basemaps";
 import useMapStore from "@/store";
 
 /**
@@ -58,16 +57,7 @@ const MapView = () => {
     } else {
       viewer = new Viewer(containerRef.current, {
         ...common,
-        baseLayer: new ImageryLayer(
-          new OpenStreetMapImageryProvider({
-            url: "https://tile.openstreetmap.org/",
-            // Cesium's default credit is outdated (MapQuest, CC-BY-SA); OSM asks for this one.
-            credit: new Credit(
-              '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
-              true,
-            ),
-          }),
-        ),
+        baseLayer: BASE_MAPS.osm.create(),
         terrainProvider: new EllipsoidTerrainProvider(),
       });
       // No Cesium ion content is used here, so the ion logo isn't required.

@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import BaseMapPicker from "@/components/map/BaseMapPicker";
 import LayerTilesets from "@/components/map/LayerTilesets";
 import MapView from "@/components/map/MapView";
 import Sidebar from "@/components/layout/Sidebar";
@@ -20,6 +21,10 @@ const HomePage = () => {
       <div className="relative order-first min-h-0 flex-1 md:order-none">
         <MapView />
         <LayerTilesets />
+        {/* Above the map's credits, which sit along the bottom edge. */}
+        <div className="absolute bottom-10 left-3 z-10">
+          <BaseMapPicker />
+        </div>
         {adding && (
           // Stops short of the bottom so the map's credits stay visible.
           <div className="pointer-events-none absolute top-3 bottom-10 left-3 z-10 flex w-[min(22rem,calc(100%-1.5rem))] flex-col *:pointer-events-auto">
