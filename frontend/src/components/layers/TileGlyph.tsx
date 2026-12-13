@@ -8,7 +8,7 @@ const faces = {
   right: "M10 10 17 6 17 14 10 18Z",
 };
 
-/** Per state: classes for the top, left and right faces. Shown is the logo's tower. */
+/** Per state: classes for the top, left and right faces. Shown is the logo's tile. */
 const styles: Record<TileState, [string, string, string]> = {
   shown: ["fill-ring", "fill-primary", "fill-secondary-foreground"],
   hidden: Array(3).fill("fill-transparent stroke-muted-foreground/70") as [string, string, string],
