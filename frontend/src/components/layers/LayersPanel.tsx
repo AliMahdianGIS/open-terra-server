@@ -1,6 +1,8 @@
+import { cn } from "cn";
 import { LocateFixed } from "lucide-react";
 
 import JobItem from "@/components/layers/JobItem";
+import TileGlyph from "@/components/layers/TileGlyph";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import useJobs from "@/hooks/jobs/useJobs";
@@ -9,8 +11,8 @@ import { flyToTilesets } from "@/services/tilesets";
 import useMapStore from "@/store";
 
 /**
- * The map's legend: every layer, with a swatch to show or hide it (filled when shown)
- * and a button to zoom to it. Layers still converting, or that failed, are listed first.
+ * The map's legend: every layer, with a checkbox to show or hide it and a button to
+ * zoom to it, revealed on hover or focus. Layers still converting, or that failed, are listed first.
  */
 const LayersPanel = () => {
   const { data: layers, error, isPending } = useLayers();
@@ -33,7 +35,7 @@ const LayersPanel = () => {
       aria-labelledby="layers-heading"
       className="flex min-h-0 flex-1 flex-col"
     >
-      <div className="flex items-baseline justify-between px-5 pt-5 pb-2">
+      <div className="flex items-center justify-between px-5 pt-5 pb-2">
         <h2
           id="layers-heading"
           className="text-sm font-semibold"
@@ -41,7 +43,7 @@ const LayersPanel = () => {
           Layers
         </h2>
         {layers && layers.length > 0 && (
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground tabular-nums">
             {layers.length}
           </span>
         )}
@@ -66,7 +68,8 @@ const LayersPanel = () => {
           </p>
         ) : layers.length === 0 ? (
           jobs.length === 0 && (
-            <p className="px-3 py-2 text-sm text-pretty text-muted-foreground">
+            <p className="flex items-start gap-3 px-3 py-2.5 text-sm text-pretty text-muted-foreground">
+              <TileGlyph state="hidden" className="mt-px" />
               No layers yet. Add a zip of OBJ files to publish your first one.
             </p>
           )
@@ -77,23 +80,22 @@ const LayersPanel = () => {
               return (
                 <li
                   key={layer.name}
-                  className="group flex items-center gap-1 rounded-md hover:bg-accent"
+                  className="group flex items-center rounded-lg hover:bg-accent/70"
                 >
-                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 pl-3">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5 pr-2 pl-3">
                     <Checkbox
                       checked={visible}
                       onCheckedChange={(checked) =>
                         setLayerVisible(layer.name, checked === true)
                       }
-                      className="size-3.5 rounded-[3px] border-primary/70 dark:bg-transparent [&_svg]:hidden"
+                      className="size-[18px] rounded-[5px] border-muted-foreground/50 bg-card shadow-xs"
                     />
                     <span className="flex min-w-0 flex-col">
                       <span
-                        className={
-                          visible
-                            ? "truncate text-sm"
-                            : "truncate text-sm text-muted-foreground"
-                        }
+                        className={cn(
+                          "truncate text-sm",
+                          visible ? "font-medium" : "text-muted-foreground",
+                        )}
                         title={layer.title}
                       >
                         {layer.title}
@@ -109,7 +111,7 @@ const LayersPanel = () => {
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    className="mr-1 text-muted-foreground hover:text-foreground"
+                    className="mr-1 text-muted-foreground group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 disabled:group-hover:opacity-50 md:opacity-0"
                     aria-label={`Zoom to ${layer.title}`}
                     title="Zoom to layer"
                     disabled={!tilesets.has(layer.name)}
