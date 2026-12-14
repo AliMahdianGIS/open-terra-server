@@ -19,6 +19,7 @@ Steps:
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import shutil
 import threading
@@ -41,6 +42,7 @@ from .georef import (
     read_crs_file,
 )
 from .obj import ObjPart, UpAxis, find_obj_parts, rewrite_obj, scan_bounds
+from .rhino import find_3dm, rhino_to_obj
 from .runner import (
     ConversionCancelled,
     ConversionError,
@@ -50,6 +52,7 @@ from .runner import (
     run_tool,
 )
 
+ANGULAR_UNITS = ("degree", "radian", "grad")
 IDENTITY = [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0]
 
 # The rewritten OBJ is (east, north, up) and Obj2Tiles copies it into glTF as is. 3D Tiles
@@ -113,21 +116,45 @@ def convert_obj(
     _check_options(options)
     _check_output_dir(output_dir)
     input_path = input_path.resolve()
-    parts = find_obj_parts(input_path)
-    command = list(obj2tiles) if obj2tiles else obj2tiles_command()
-    geo = list(otgeo) if otgeo else otgeo_command()
     report = _Reporter(on_step, on_progress, cancel)
     warnings: list[str] = []
+    rhino_files = find_3dm(input_path)
+    generated: list[Path] = []
+    try:
+        if rhino_files:
+            report.step(f"Converting {len(rhino_files)} Rhino 3DM file(s) to OBJ", 0.0)
+            # The CRS is needed first: the model's unit is scaled to the CRS's units.
+            options = dataclasses.replace(options, crs=_resolve_crs(options.crs, input_path))
+            source = SourceCRS.from_crs(options.crs, options.height_unit_factor)
+            xy_axis = source.horizontal.axis_info[0] if source.horizontal.axis_info else None
+            linear = xy_axis is not None and xy_axis.unit_name not in ANGULAR_UNITS
+            for path in rhino_files:
+                obj = path.with_name(f"{path.name}.obj")
+                generated += [obj, obj.with_suffix(".mtl")]
+                warnings += rhino_to_obj(
+                    path,
+                    obj,
+                    metres_per_xy=xy_axis.unit_conversion_factor if linear and xy_axis else None,
+                    metres_per_z=source.height_factor,
+                )
+            if input_path.is_file():
+                input_path = generated[0]
+        parts = find_obj_parts(input_path)
+        command = list(obj2tiles) if obj2tiles else obj2tiles_command()
+        geo = list(otgeo) if otgeo else otgeo_command()
 
-    report.step(f"Reading {len(parts)} OBJ file(s)", 0.0)
-    scanned = _scan_parts(parts, options.up_axis, warnings)
-    crs = _resolve_crs(options.crs, input_path, [s.part for s in scanned])
-    source = SourceCRS.from_crs(crs, options.height_unit_factor)
-    frame = _build_frame(source, scanned, options, warnings)
+        report.step(f"Reading {len(parts)} OBJ file(s)", 0.0)
+        scanned = _scan_parts(parts, options.up_axis, warnings)
+        crs = _resolve_crs(options.crs, input_path)
+        source = SourceCRS.from_crs(crs, options.height_unit_factor)
+        frame = _build_frame(source, scanned, options, warnings)
 
-    tilesets = _tile_parts(
-        scanned, frame, output_dir, command, geo, options, report, on_output, cancel, warnings
-    )
+        tilesets = _tile_parts(
+            scanned, frame, output_dir, command, geo, options, report, on_output, cancel, warnings
+        )
+    finally:
+        for path in generated:
+            path.unlink(missing_ok=True)
 
     report.step("Placing the tileset", _TILING_END)
     tileset_path = output_dir / "tileset.json"
@@ -301,7 +328,7 @@ def otgeo_command() -> list[str]:
     return [resolve_tool("", ["node"], "PATH"), str(settings.OTGEO_CLI)]
 
 
-def _resolve_crs(user_crs: str | CRS | None, input_path: Path, parts: list[ObjPart]) -> CRS:
+def _resolve_crs(user_crs: str | CRS | None, input_path: Path) -> CRS:
     if isinstance(user_crs, CRS):
         return user_crs
     if user_crs:

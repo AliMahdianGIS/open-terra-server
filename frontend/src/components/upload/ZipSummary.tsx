@@ -34,7 +34,7 @@ const ZipSummary = ({ check, readError, errors, warnings: formWarnings }: Props)
     <Alert variant={errors.length ? "destructive" : "default"}>
       {errors.length ? <CircleAlert /> : <FileCheck className="text-chart-3" />}
       <AlertTitle className="tabular-nums">
-        {check.objCount} OBJ, {check.mtlCount} MTL, {check.textureCount} textures
+        {check.objCount} OBJ, {check.rhinoCount} 3DM, {check.mtlCount} MTL, {check.textureCount} textures
       </AlertTitle>
       <AlertDescription className="[overflow-wrap:anywhere]">
         <p>CRS: {check.prjCrs ? `${check.prjCrs} (from .prj)` : "no .prj file"}</p>

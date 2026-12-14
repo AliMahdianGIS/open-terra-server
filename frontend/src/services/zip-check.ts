@@ -5,6 +5,7 @@ configure({ useWebWorkers: false });
 
 export interface ZipCheck {
   objCount: number;
+  rhinoCount: number;
   mtlCount: number;
   textureCount: number;
   /** The CRS name in the first .prj file, or null when there is none. */
@@ -30,6 +31,7 @@ export const checkZip = async (file: File): Promise<ZipCheck> => {
     const byPath = new Map(files.map((e) => [normalize(e.filename), e]));
     const ofType = (ext: string) => files.filter((e) => e.filename.toLowerCase().endsWith(ext));
     const objs = ofType(".obj");
+    const rhinos = ofType(".3dm");
     const mtls = ofType(".mtl");
     const prjs = ofType(".prj");
     const missingMtl = new Set<string>();
@@ -61,11 +63,12 @@ export const checkZip = async (file: File): Promise<ZipCheck> => {
     const prjCrs = prjs.length ? crsName(await prjs[0].getData(new TextWriter())) : null;
     const errors: string[] = [];
     const warnings: string[] = [];
-    if (!objs.length) errors.push("The zip has no .obj files.");
+    if (!objs.length && !rhinos.length) errors.push("The zip has no .obj or .3dm files.");
     if (missingMtl.size) warnings.push(`Missing material files: ${list(missingMtl)}`);
     if (missingTextures.size) warnings.push(`Missing textures: ${list(missingTextures)}`);
     return {
       objCount: objs.length,
+      rhinoCount: rhinos.length,
       mtlCount: mtls.length,
       textureCount: files.filter((e) => TEXTURE.test(e.filename)).length,
       prjCrs,

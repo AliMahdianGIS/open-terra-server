@@ -13,6 +13,7 @@ dependencies = [
     "pyproj>=3.8.0",
     "numpy>=2.5.5",
     "celery[redis]>=5.7.0",
+    "rhino3dm>=9.2.0",
 ]
 
 [dependency-groups]

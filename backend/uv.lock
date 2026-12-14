@@ -347,6 +347,7 @@ dependencies = [
     { name = "drf-spectacular" },
     { name = "numpy" },
     { name = "pyproj" },
+    { name = "rhino3dm" },
 ]
 
 [package.dev-dependencies]
@@ -366,6 +367,7 @@ requires-dist = [
     { name = "drf-spectacular", specifier = ">=0.27" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pyproj", specifier = ">=3.8.0" },
+    { name = "rhino3dm", specifier = ">=9.2.0" },
 ]
 
 [package.metadata.requires-dev]
@@ -604,6 +606,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/22/f5/df4e9027acead3ecc63e50fe1e36aca1523e1719559c499951bb4b53188f/referencing-0.37.0.tar.gz", hash = "sha256:44aefc3142c5b842538163acb373e24cce6632bd54bdb01b21ad5863489f50d8", size = 78036, upload-time = "2025-10-13T15:30:48.871Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2c/58/ca301544e1fa93ed4f80d724bf5b194f6e4b945841c5bfd555878eea9fcb/referencing-0.37.0-py3-none-any.whl", hash = "sha256:381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231", size = 26766, upload-time = "2025-10-13T15:30:47.625Z" },
+]
+
+[[package]]
+name = "rhino3dm"
+version = "9.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/05/34/a2f5e61a26498266647f79fade178e16ad7de7b5bb86897b396eebdae8e1/rhino3dm-9.2.0.tar.gz", hash = "sha256:34dc4a57963a93f2978f380b2cf1dfc663a3f00be736c978de2f2cb09a02cdc5", size = 7047945, upload-time = "2026-12-09T11:12:21.045Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4a/25/411345db67213a27a47d9cdb797d421bdb2cefadad73ec86a072cf609247/rhino3dm-9.2.0-cp312-abi3-macosx_14_0_universal2.whl", hash = "sha256:597375e373297cc6cea1da9e0aedc2652362535b142c099aa47bd05782dcd04e", size = 6139098, upload-time = "2026-12-09T11:12:13.417Z" },
+    { url = "https://files.pythonhosted.org/packages/7b/b4/59ca43a52a89bd734f88d486adc8f499ab2a238a29855f5eb49b0b050fef/rhino3dm-9.2.0-cp312-abi3-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:5d3e56fb588f9660fd7cd17a714b779b8fd8b444c1aaafab2a261fbe4b7a1fb7", size = 3714028, upload-time = "2026-12-09T11:12:15.031Z" },
+    { url = "https://files.pythonhosted.org/packages/63/7a/271c7b9327d3b4afdd4149bb62a7d4227ae3947c1daab22aa79ad5eae2c8/rhino3dm-9.2.0-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:644ee2ef8f10102368432eee8a3590fe074e0a391cc54a237ad1632085a3a1d4", size = 3885728, upload-time = "2026-12-09T11:12:16.704Z" },
+    { url = "https://files.pythonhosted.org/packages/8b/67/b37c4b603ab435e56075600dacf2203f1c0b046e58f83edd035a1cb4d741/rhino3dm-9.2.0-cp312-abi3-win_amd64.whl", hash = "sha256:c871a3f7f64d9596c8ea50d35bd7fee71219c447755830937543ed59e9e7802c", size = 5122661, upload-time = "2026-12-09T11:12:18.109Z" },
+    { url = "https://files.pythonhosted.org/packages/cc/8b/a737ef07578db1afb261b596a745551154b99c1782894e9835a6c57f4c0e/rhino3dm-9.2.0-cp312-abi3-win_arm64.whl", hash = "sha256:f9a8d3a973ec226a67f540e2c26ab8194b59dc1777435876d4a79129515f49c0", size = 5897194, upload-time = "2026-12-09T11:12:19.553Z" },
 ]
 
 [[package]]

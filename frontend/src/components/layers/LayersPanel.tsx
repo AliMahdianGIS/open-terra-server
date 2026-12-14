@@ -74,7 +74,7 @@ const LayersPanel = () => {
           jobs.length === 0 && (
             <p className="flex items-start gap-3 px-3 py-2.5 text-sm text-pretty text-muted-foreground">
               <TileGlyph state="hidden" className="mt-px" />
-              No layers yet. Add a zip of OBJ files to publish your first one.
+              No layers yet. Add a zip of OBJ or 3DM files to publish your first one.
             </p>
           )
         ) : (
