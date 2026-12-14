@@ -106,6 +106,19 @@ Adding normals before Obj2Tiles therefore doesn't help; fixes must work around O
 
 Start with 1 so layers are readable now, then try 3 and fall back to 4 if it fails. Attribute-driven styling remains Phase 8.
 
+### Heights: layers float above the terrain (alongside Phase 1, priority)
+
+Placement is right on the ground but wrong in height for data whose heights are above sea level (orthometric), which is most city data. The pipeline treats every height as an ellipsoidal height, so a layer sits off by the geoid undulation at its site, roughly −50 m to +60 m worldwide. Example from the corpus: Montréal Bâtiments 3D 2020 (NAD83(CSRS) / MTM zone 8, CGVD28 heights) floats about 32 m above the Cesium terrain. The same happens for OBJ and 3DM input.
+
+Workaround until this is done: enter the opposite of the local undulation as the height offset (about −32 m in Montréal). It has to be looked up for each dataset.
+
+- [ ] **P1.22 / P4.1 — Convert heights to ellipsoidal heights (brought forward from Phase 4).** *Priority: High.*
+  - The vertical CRS comes from a compound CRS (in the `.prj` or entered by the user, e.g. `EPSG:2950+5713`) or from a separate height-system choice at upload (e.g. EGM2008, NAVD88, CGVD2013, DHHN2016). Without either, heights stay as given and the job warns that they are taken as ellipsoidal.
+  - The transformation goes through PROJ with the vertical CRS kept (today `SourceCRS` drops it and transforms only the horizontal CRS), so PROJ applies the geoid model.
+  - Geoid grids: decide between PROJ's CDN (the worker needs internet access) and shipping the grids the corpus needs (overlaps P4.2). A missing grid fails the job with a clear message, never a silent 30 m error.
+  - Upload form: a height-system field next to the CRS, and the review step shows the vertical CRS found in the `.prj`.
+  - *Done when:* corpus samples with orthometric heights from several regions and geoid models sit on the terrain within an agreed tolerance, and tests cover a varied set of vertical CRSs, not one dataset.
+
 ---
 
 ## Phase 2 — Platform foundation
@@ -139,7 +152,7 @@ Start with 1 so layers are readable now, then try 3 and fall back to 4 if it fai
 
 ## Phase 4 — Accurate placement and attributes
 
-- [ ] **P4.1 Vertical datums.** Convert heights to ellipsoidal heights, from a compound CRS or a user choice (e.g. EGM2008, NAVD88, DHHN2016), through PROJ geoid models.
+- [ ] **P4.1 Vertical datums** (brought forward as P1.22). Convert heights to ellipsoidal heights, from a compound CRS or a user choice (e.g. EGM2008, NAVD88, DHHN2016), through PROJ geoid models.
 - [ ] **P4.2 Transformation grids.** Ship the PROJ grids common CRSs need; warn when a needed grid is missing.
 - [ ] **P4.3 Height modes.** Absolute or relative to ground (terrain sampled at several points when an Ion token is set; otherwise warn and use absolute).
 - [ ] **P4.4 Feature identity and attributes.** Each OBJ group/object becomes a feature: `otgeo add-features` writes `EXT_mesh_features` and `EXT_structural_metadata`, keeping Unicode names and values.
